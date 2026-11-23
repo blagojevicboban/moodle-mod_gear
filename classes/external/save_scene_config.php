@@ -23,7 +23,6 @@ use core_external\external_value;
 use context_module;
 use core_text;
 
-
 /**
  * Save scene configuration (currently just camera settings).
  *

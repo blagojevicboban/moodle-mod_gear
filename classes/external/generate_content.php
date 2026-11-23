@@ -23,6 +23,7 @@ use core_external\external_value;
 use context_module;
 use core_ai\aiactions\generate_text;
 use core_ai\manager;
+
 /**
  * Generate content using AI.
  *

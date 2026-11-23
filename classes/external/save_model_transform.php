@@ -22,7 +22,6 @@ use core_external\external_single_structure;
 use core_external\external_value;
 use context_module;
 
-
 /**
  * Save model transformation (position, rotation, scale).
  *
