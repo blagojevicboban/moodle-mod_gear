@@ -1556,7 +1556,7 @@ export default class SceneTools {
         try {
             const [res] = await Promise.all(Ajax.call([{
                 methodname: 'mod_gear_get_heatmap_data',
-                args: {gearid: this.viewer.gearId},
+                args: {gearid: this.viewer.gearid},
             }]));
             this.renderHeatmap(res.hotspots || []);
         } catch (err) {
