@@ -599,7 +599,7 @@ final class external_test extends \advanced_testcase {
         $this->resetAfterTest();
 
         $catalog = gear_get_model_library();
-        $this->assertCount(5, $catalog);
+        $this->assertCount(8, $catalog);
         foreach ($catalog as $entry) {
             $path = $CFG->dirroot . '/mod/gear/assets/library/' . $entry['filename'];
             $this->assertFileExists($path);
@@ -617,7 +617,7 @@ final class external_test extends \advanced_testcase {
         $this->assertTrue(gear_load_library_model($gear, $context, 'gearbox'));
 
         $this->assertCount(1, gear_get_models($gear->id, $context->id));
-        $this->assertCount(2, $DB->get_records('gear_hotspots', ['gearid' => $gear->id]));
+        $this->assertCount(3, $DB->get_records('gear_hotspots', ['gearid' => $gear->id]));
 
         // Loading a second time into a non-empty activity is a no-op.
         $this->assertFalse(gear_load_library_model($gear, $context, 'plantcell'));

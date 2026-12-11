@@ -1,14 +1,15 @@
 # GEAR (`mod_gear`) — Roadmap & Future Improvements
 
-This document outlines the planned evolution of **GEAR** beyond **v4.3.0**, organized into concrete, incremental releases.
+This document outlines the planned evolution of **GEAR** beyond **v4.4.0**, organized into concrete, incremental releases.
 
 ---
 
-## Current Baseline (v4.3.0)
+## Current Baseline (v4.4.0)
 
 Recently completed milestones:
 - **v4.0.1:** Removed all remaining `innerHTML` / `insertAdjacentHTML` calls in favor of safe DOM construction (`amd/src/dom.js`), added server-enforced per-hotspot quiz attempt limits (`maxAttempts`) with PHPUnit coverage, and synced `package.json`.
 - **v4.1.0:** Added instant **iOS AR Quick Look** via on-the-fly `USDZExporter`, plus a **glTF animation timeline scrubber** (`MM:SS.d`) and optional **hotspot-to-animation timestamp sync** (`animClip` / `animTime`).
+- **v4.4.0:** Animated gearbox and solar system, three new models (heart, 4-stroke engine, NaCl), hotspot layers, time-on-model and first-try analytics, zip scene packages.
 - **v4.3.0:** Shared `three` AMD module plus on-demand chunks (`usdz_export`, `sync`, `measure`, `analytics_ui`, `ai_annotate`), `hotspots_ui.js` and `loader.js` extracted (`viewer.js` ~1,000 lines), backup/restore, Behat and PHPUnit 12 test hardening. First load fell from 965 KB to ~800 KB; the 35-45% target needs the Draco/KTX2/Meshopt decoders loaded only for models that use them (open, see Phase 2).
 - **v4.2.0:** Extracted cohesive ES modules (`xr.js`, `ai_annotate.js`, `measure.js`, `analytics_ui.js`) out of monolithic `viewer.js` and `tools.js`.
 - **Demo Ecosystem:** Added GEAR as the 14th plugin family on `codelabedu.com` and created bilingual English/Serbian demo courses (`GEAR-DEMO`, `GEAR-DEMO-SR`) with 5 built-in 3D models for `demo.codelabedu.com`.
@@ -35,7 +36,7 @@ Recently completed milestones:
 
 ---
 
-## Phase 2 — v4.4.0: Animated Library Models & Teacher Workflow
+## Phase 2 — v4.4.0 (DONE): Animated Library Models & Teacher Workflow
 
 **Goal:** Showcase animation features out of the box and give teachers richer authoring and analytics tools.
 

@@ -5,6 +5,17 @@ All notable changes to mod_gear will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.4.0] - 2026-12-11
+
+### Added
+- **Animated library models:** Mechanical Gearbox (meshing gears, clip Run) and Solar System (planets orbit, clip Orbit) with real glTF keyframes and starter hotspots tied to an animation moment. New models: Human Heart (clip Beat), 4-Stroke Engine (clip Cycle) and Sodium Chloride Crystal (clip Rotate). The generator is the maintainer script make-gear-library.mjs.
+- **Hotspot layers:** optional layer name per hotspot; students switch layers on and off in the viewer, and hidden hotspots are neither drawn nor clickable.
+- **Analytics:** time spent with the model (view_time events stored in the duration column), per quiz first try pass rate, attempts per student and error rate in report.php, the heatmap panel and a CSV download of the question analysis. Time in model is also a column of the student progress table and its download.
+- **Portable scene packages:** export as a zip with the scene JSON, the model files and the hotspot audio and video; import replaces the models and hotspots of the target activity. The package is validated (file types, paths, size) before it is unpacked. The plain scene JSON export and import still work.
+
+### Changed
+- The export button now downloads the zip package; the scene JSON import also accepts a zip.
+
 ## [4.3.0] - 2026-12-11
 
 ### Changed
