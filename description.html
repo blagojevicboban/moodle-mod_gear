@@ -8,13 +8,12 @@
     <a href="https://github.com/blagojevicboban/moodle-mod_gear" target="_blank" rel="noreferrer noopener"><img src="https://img.shields.io/badge/License-GPL%20v3-blue.svg" alt="License GPL v3"></a>
   </p>
 
-  <p><strong>What's New in v4.0.0</strong></p>
+  <p><strong>What's New in v4.2.0</strong></p>
   <ul>
-    <li><strong>3D Pin-Drop, Assembly and Sequence Quizzes:</strong> students click a 3D surface point graded by tolerance radius, click parts in exact order, or reassemble an exploded 3D model step by step, plus measure 3-point vertex angles in degrees.</li>
-    <li><strong>3D Analytics Heatmap:</strong> managers toggle color-coded 3D halos and error-rate summaries directly on the model.</li>
-    <li><strong>Student Study / Flashcard Mode:</strong> blur hotspot labels so students can self-test and track revealed parts without affecting Gradebook scores.</li>
-    <li><strong>Tour View Capture and 3D Surface Ink:</strong> capture camera and explode views in one click, auto-generate tours from hotspots, and draw live 3D ink strokes over PeerJS.</li>
-    <li><strong>3D Model Library, Split View and Study Sheet Export:</strong> start with 5 built-in multi-part models, compare solid vs. wireframe with Before/After Split View, inspect mesh/triangle stats, and export printable PDF/HTML study sheets.</li>
+    <li><strong>Instant iOS AR Quick Look:</strong> iPhone and iPad users can now launch native AR Quick Look on any glTF/GLB model with on-the-fly USDZ export—no manual <code>.usdz</code> upload required.</li>
+    <li><strong>glTF Animation Timeline &amp; Hotspot Sync:</strong> scrub animated 3D models with a live time readout and optionally bind any hotspot to a specific animation clip and timestamp so opening the hotspot jumps straight to that frame.</li>
+    <li><strong>Per-Hotspot Quiz Attempt Limits:</strong> teachers can set a maximum number of attempts per quiz hotspot (0 = unlimited), enforced server-side with remaining-attempts feedback for students.</li>
+    <li><strong>Hardened &amp; Modular 3D Viewer:</strong> all remaining HTML string injections were replaced with safe DOM construction and core viewer/tool subsystems were split into clean ES modules.</li>
   </ul>
 
   <p><strong>Overview</strong></p>
@@ -22,9 +21,9 @@
 
   <p><strong>Features</strong></p>
   <ul>
-    <li><strong>3D viewer and inspection:</strong> glTF and GLB models (including Draco, Meshopt and KTX2 compression, several per scene) with orbit, pan and zoom, exploded view, X-ray, cross-section clipping, 2-point distance and 3-point angle measurement, studio PMREM lighting with exposure control, glTF animations and material variants.</li>
-    <li><strong>Interactive hotspots:</strong> information, quiz, audio, video (MP4, YouTube, Vimeo) and teleport points placed on the model with visual X/Y/Z gizmos.</li>
-    <li><strong>Spatial quizzes and completion:</strong> single-choice, multi-choice, free-text with wildcards, 3D mesh click, pin-drop, sequence, assembly and question-bank rotation, all graded server-side and synced with the <strong>Moodle gradebook</strong>.</li>
+    <li><strong>3D viewer and inspection:</strong> glTF and GLB models (including Draco, Meshopt and KTX2 compression, several per scene) with orbit, pan and zoom, exploded view, X-ray, cross-section clipping, 2-point distance and 3-point angle measurement, studio PMREM lighting with exposure control, glTF animations with timeline scrubbing, and material variants.</li>
+    <li><strong>Interactive hotspots:</strong> information, quiz, audio, video (MP4, YouTube, Vimeo) and teleport points placed on the model with visual X/Y/Z gizmos and optional animation timestamp sync.</li>
+    <li><strong>Spatial quizzes and completion:</strong> single-choice, multi-choice, free-text with wildcards, 3D mesh click, pin-drop, sequence, assembly and question-bank rotation with optional per-hotspot attempt limits, all graded server-side and synced with the <strong>Moodle gradebook</strong>.</li>
     <li><strong>Guided tours and branching:</strong> step-by-step camera tours with AI narration, plus escape-room style unlocking when prerequisite quizzes are solved.</li>
     <li><strong>Optional AI assistant and text-to-speech:</strong> generate hotspot texts, quizzes, auto-annotations and tour narration with Moodle core AI (off by default), plus read-aloud for info hotspots.</li>
     <li><strong>Optional collaborative mode:</strong> shared sessions with 3D avatars, live laser pointer, follow-presenter camera, 3D surface ink and peer-to-peer WebRTC voice and text chat, group aware (off by default).</li>
@@ -34,7 +33,7 @@
   <p><strong>AR/VR and mobile</strong></p>
   <ul>
     <li><strong>WebXR ready:</strong> one-click VR, and AR where supported, without installing an app.</li>
-    <li><strong>iPhone and iPad:</strong> the 3D viewer works; for AR upload a <code>.usdz</code> file with the same name as the model to open in AR Quick Look.</li>
+    <li><strong>iPhone and iPad:</strong> the 3D viewer works and AR launches natively in AR Quick Look via automatic on-the-fly USDZ export (or an optional uploaded <code>.usdz</code> file).</li>
     <li><strong>Moodle app:</strong> displays the description, student progress and in-app view.</li>
   </ul>
 
