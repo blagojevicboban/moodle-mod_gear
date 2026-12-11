@@ -30,7 +30,8 @@ import ModalEvents from 'core/modal_events';
 import {escapeHtml, iconEl, prefersReducedMotion} from './dom';
 
 const STRINGS = [
-    'animation', 'animationspeed', 'defaultssaved', 'materialvariant', 'pauseanimation', 'playanimation', 'savedefaults',
+    'animation', 'animationspeed', 'animationtimeline', 'defaultssaved', 'materialvariant', 'pauseanimation', 'playanimation',
+    'savedefaults',
     'tour', 'touradd', 'tourauto', 'tourcapture', 'tourclose', 'tourdelete', 'tourdeleteconfirm', 'touredit',
     'tourempty', 'tournext', 'tourprevious',
     'tourmovedown', 'tourmoveup', 'tourstep', 'tourtext', 'tourtitle', 'variantdefault', 'tourhotspot', 'tourclip',
@@ -182,6 +183,26 @@ export default class SceneExtras {
                 });
             });
             panel.appendChild(row);
+
+            const timelineRow = this.el('div', 'gear-extras-row gear-anim-timeline-row');
+            this.scrubber = document.createElement('input');
+            this.scrubber.type = 'range';
+            this.scrubber.className = 'gear-anim-scrubber';
+            this.scrubber.min = '0';
+            this.scrubber.max = '1';
+            this.scrubber.step = '0.001';
+            this.scrubber.value = '0';
+            this.scrubber.setAttribute('aria-label', s.animationtimeline);
+            this.scrubber.title = s.animationtimeline;
+            this.scrubber.addEventListener('input', () => {
+                const dur = this.getDuration();
+                if (dur > 0) {
+                    this.seekTime(Number(this.scrubber.value) * dur, false);
+                }
+            });
+            this.timeLabel = this.el('span', 'gear-anim-time', '00:00 / 00:00');
+            timelineRow.append(this.scrubber, this.timeLabel);
+            panel.appendChild(timelineRow);
         }
         if (this.variantNames.length) {
             const row = this.el('div', 'gear-extras-row');
@@ -269,6 +290,116 @@ export default class SceneExtras {
         if (!wasPlaying) {
             this.mixers.forEach((mixer) => mixer.update(0));
         }
+        this.syncScrubberUI();
+    }
+
+    /**
+     * Return all available animation clip names.
+     *
+     * @returns {string[]}
+     */
+    getClipNames() {
+        return Array.from(this.actions.keys());
+    }
+
+    /**
+     * Duration of the active animation clip in seconds.
+     *
+     * @returns {number}
+     */
+    getDuration() {
+        const list = this.actions.get(this.currentClip);
+        if (!list || !list.length) {
+            return 0;
+        }
+        return list[0].getClip().duration || 0;
+    }
+
+    /**
+     * Current playback time of the active animation clip in seconds.
+     *
+     * @returns {number}
+     */
+    getCurrentTime() {
+        const list = this.actions.get(this.currentClip);
+        if (!list || !list.length) {
+            return 0;
+        }
+        const dur = this.getDuration();
+        const raw = list[0].time || 0;
+        return dur > 0 ? ((raw % dur) + dur) % dur : raw;
+    }
+
+    /**
+     * Format seconds as MM:SS.d for the timeline readout.
+     *
+     * @param {number} seconds
+     * @returns {string}
+     */
+    formatTime(seconds) {
+        const s = Math.max(0, Number(seconds) || 0);
+        const mins = Math.floor(s / 60);
+        const secs = Math.floor(s % 60);
+        const tenths = Math.floor((s - Math.floor(s)) * 10);
+        return String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0') + '.' + tenths;
+    }
+
+    /**
+     * Synchronize the timeline slider and time readout with the active clip.
+     */
+    syncScrubberUI() {
+        if (!this.scrubber || !this.timeLabel) {
+            return;
+        }
+        const dur = this.getDuration();
+        const cur = this.getCurrentTime();
+        this.scrubber.value = dur > 0 ? String(Math.min(1, Math.max(0, cur / dur))) : '0';
+        this.timeLabel.textContent = this.formatTime(cur) + ' / ' + this.formatTime(dur);
+    }
+
+    /**
+     * Seek the active animation clip to a specific timestamp in seconds.
+     *
+     * @param {number} seconds Target timestamp
+     * @param {boolean} [pauseAfter=false] Whether to pause playback after seeking
+     */
+    seekTime(seconds, pauseAfter = false) {
+        const list = this.actions.get(this.currentClip);
+        if (!list || !list.length) {
+            return;
+        }
+        const dur = this.getDuration();
+        const target = dur > 0 ? Math.min(dur, Math.max(0, Number(seconds) || 0)) : 0;
+        list.forEach((action) => {
+            const wasPaused = action.paused;
+            action.paused = false;
+            action.time = target;
+            action.getMixer().update(0);
+            action.paused = pauseAfter ? true : wasPaused;
+        });
+        if (pauseAfter) {
+            this.setPlaying(false);
+        }
+        this.syncScrubberUI();
+    }
+
+    /**
+     * Switch to a named animation clip and seek to the given timestamp (pausing on that frame).
+     *
+     * @param {string} clipName Clip name
+     * @param {number} seconds Timestamp in seconds
+     */
+    seekTo(clipName, seconds) {
+        if (!clipName || !this.actions.has(clipName)) {
+            return;
+        }
+        if (this.currentClip !== clipName) {
+            this.selectClip(clipName);
+            if (this.clipSelect) {
+                this.clipSelect.value = clipName;
+            }
+        }
+        this.seekTime(seconds, true);
     }
 
     /**
@@ -322,6 +453,7 @@ export default class SceneExtras {
     update(delta) {
         if (this.playing) {
             this.mixers.forEach((mixer) => mixer.update(delta));
+            this.syncScrubberUI();
         }
         if (this.flight) {
             const f = this.flight;

@@ -183,6 +183,24 @@
             <label class="form-check-label" for="gear-hotspot-input-callout-{{cmid}}">{{#str}}hotspot_callout, mod_gear{{/str}}</label>
         </div>
 
+        {{#hasAnimations}}
+        <div class="gear-form-group">
+            <label for="gear-hotspot-input-animclip-{{cmid}}">{{#str}}animation_clip_sync, mod_gear{{/str}}</label>
+            <div class="d-flex gap-2 align-items-center">
+                <select id="gear-hotspot-input-animclip-{{cmid}}" class="form-control custom-select">
+                    <option value="">{{#str}}tournone, mod_gear{{/str}}</option>
+                    {{#animClips}}
+                        <option value="{{name}}" {{#selected}}selected{{/selected}}>{{name}}</option>
+                    {{/animClips}}
+                </select>
+                <input type="number" id="gear-hotspot-input-animtime-{{cmid}}" class="form-control" style="max-width:95px;" min="0" step="0.1" value="{{animTime}}" aria-label="{{#str}}animation_time_sync, mod_gear{{/str}}" placeholder="0.0s">
+                <button type="button" class="btn btn-outline-secondary btn-sm gear-capture-anim-btn" title="{{#str}}animation_capture, mod_gear{{/str}}">
+                    <i class="fa fa-clock" aria-hidden="true"></i>
+                </button>
+            </div>
+        </div>
+        {{/hasAnimations}}
+
         <div class="gear-form-group">
             <label for="gear-hotspot-input-content-{{cmid}}">{{#str}}hotspotcontent, mod_gear{{/str}}</label>
             <textarea id="gear-hotspot-input-content-{{cmid}}" class="form-control" rows="3" placeholder="{{#str}}entercontent, mod_gear{{/str}}">{{content}}</textarea>

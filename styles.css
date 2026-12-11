@@ -739,6 +739,26 @@
     border-color: rgba(255, 255, 255, 0.35);
 }
 
+.gear-activity .gear-anim-timeline-row {
+    background-color: rgba(0, 0, 0, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 6px;
+    padding: 4px 8px;
+}
+
+.gear-activity .gear-anim-scrubber {
+    width: 150px;
+    accent-color: #6366f1;
+    cursor: pointer;
+}
+
+.gear-activity .gear-anim-time {
+    color: #fff;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
 .gear-activity .gear-tour {
     position: absolute;
     left: 50%;

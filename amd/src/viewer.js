@@ -29,6 +29,7 @@ import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {DRACOLoader} from 'three/examples/jsm/loaders/DRACOLoader.js';
 import {KTX2Loader} from 'three/examples/jsm/loaders/KTX2Loader.js';
 import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import {USDZExporter} from 'three/examples/jsm/exporters/USDZExporter.js';
 
 // Moodle AMD dependencies (external - loaded via RequireJS at runtime).
 import Ajax from 'core/ajax';
@@ -190,64 +191,56 @@ const WARN_TRIANGLES = 1000000;
         }
 
         /**
+         * Detect iOS / iPadOS AR Quick Look support via <a rel="ar">.
+         *
+         * @returns {boolean}
+         */
+        supportsQuickLook() {
+            const anchor = document.createElement('a');
+            return Boolean(anchor.relList && typeof anchor.relList.supports === 'function' && anchor.relList.supports('ar'));
+        }
+
+        /**
          * Check WebXR support and setup fallback if needed.
-         * Only disables AR/VR buttons silently - doesn't block normal 3D viewing.
+         * Keeps the AR button active on iOS devices that support AR Quick Look (USDZ).
          */
         async checkWebXRSupport() {
-            // Check if AR/VR buttons should be hidden
             var arBtn = document.getElementById('gear-ar-' + this.cmid);
             var vrBtn = document.getElementById('gear-vr-' + this.cmid);
+            this.quickLookSupported = this.supportsQuickLook();
+            this.arSupported = false;
+            this.vrSupported = false;
 
             if ('xr' in navigator) {
                 try {
-                    // Check if any XR session types are supported
-                    var arSupported = false;
-                    var vrSupported = false;
-
                     try {
-                        arSupported = await navigator.xr.isSessionSupported('immersive-ar');
+                        this.arSupported = await navigator.xr.isSessionSupported('immersive-ar');
                     } catch (e) {
-                        // AR not supported - ignore
+                        // AR not supported - ignore.
                     }
 
                     try {
-                        vrSupported = await navigator.xr.isSessionSupported('immersive-vr');
+                        this.vrSupported = await navigator.xr.isSessionSupported('immersive-vr');
                     } catch (e) {
-                        // VR not supported - ignore
-                    }
-
-                    this.arSupported = arSupported;
-                    this.vrSupported = vrSupported;
-
-                    // Hide buttons if not supported (no warning needed for desktop browsers)
-                    if (!arSupported && arBtn) {
-                        arBtn.style.display = 'none';
-                        arBtn.disabled = true;
-                    }
-
-                    if (!vrSupported && vrBtn) {
-                        vrBtn.style.display = 'none';
-                        vrBtn.disabled = true;
+                        // VR not supported - ignore.
                     }
                 } catch (error) {
-                    // WebXR API error - just hide buttons silently
                     window.console.warn('GEAR: WebXR check failed:', error);
-                    if (arBtn) {
-                        arBtn.style.display = 'none';
-                    }
-                    if (vrBtn) {
-                        vrBtn.style.display = 'none';
-                    }
                 }
-            } else {
-                // WebXR not available at all (expected on most desktop browsers)
-                // Just hide AR/VR buttons - no warning needed
-                if (arBtn) {
-                    arBtn.style.display = 'none';
-                }
-                if (vrBtn) {
-                    vrBtn.style.display = 'none';
-                }
+            }
+
+            if (!this.arSupported && this.quickLookSupported && arBtn) {
+                const qlLabel = await Str.get_string('ar_quicklook', 'mod_gear');
+                arBtn.title = qlLabel;
+                arBtn.setAttribute('aria-label', qlLabel);
+            } else if (!this.arSupported && arBtn) {
+                arBtn.style.display = 'none';
+                arBtn.disabled = true;
+            }
+
+            if (!this.vrSupported && vrBtn) {
+                vrBtn.style.display = 'none';
+                vrBtn.disabled = true;
             }
         }
 
@@ -1320,9 +1313,13 @@ const WARN_TRIANGLES = 1000000;
         }
 
         /**
-         * Start AR session.
+         * Start AR session (WebXR immersive-ar or iOS AR Quick Look USDZ fallback).
          */
         async startARSession() {
+            if (!this.arSupported && this.quickLookSupported) {
+                await this.launchQuickLookAR();
+                return;
+            }
             var session;
             var eventDetail;
 
@@ -1339,6 +1336,57 @@ const WARN_TRIANGLES = 1000000;
                 this.trackEvent('ar_start');
             } catch (error) {
                 Notification.exception(error);
+            }
+        }
+
+        /**
+         * Export loaded 3D models to USDZ on the fly and launch iOS AR Quick Look.
+         */
+        async launchQuickLookAR() {
+            if (!this.models || !this.models.length) {
+                Notification.addNotification({
+                    message: await Str.get_string('ar_quicklook_nomodel', 'mod_gear'),
+                    type: 'warning',
+                });
+                return;
+            }
+            const arBtn = document.getElementById('gear-ar-' + this.cmid);
+            if (arBtn) {
+                arBtn.disabled = true;
+            }
+            try {
+                const exportGroup = new THREE.Group();
+                this.models.forEach((model) => {
+                    exportGroup.add(model.clone(true));
+                });
+                const exporter = new USDZExporter();
+                const usdz = await exporter.parse(exportGroup, {quickLookCompatible: true});
+                const blob = new Blob([usdz], {type: 'model/vnd.usdz+zip'});
+                const url = URL.createObjectURL(blob);
+
+                const link = document.createElement('a');
+                link.rel = 'ar';
+                link.href = url;
+                link.download = 'gear-model-' + this.cmid + '.usdz';
+                // Safari requires a child <img> inside <a rel="ar"> to trigger AR Quick Look.
+                const img = document.createElement('img');
+                img.width = 1;
+                img.height = 1;
+                img.alt = '';
+                link.appendChild(img);
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 60000);
+
+                document.dispatchEvent(new CustomEvent('gear:ar:started', {detail: {cmid: this.cmid, quickLook: true}}));
+                this.trackEvent('ar_start');
+            } catch (error) {
+                Notification.exception(error);
+            } finally {
+                if (arBtn) {
+                    arBtn.disabled = false;
+                }
             }
         }
 
@@ -2148,6 +2196,16 @@ const WARN_TRIANGLES = 1000000;
          */
         async showHotspotPopup(hotspot) {
             this.tools?.markStudyRevealed(hotspot.id);
+            if (hotspot.config && this.extras) {
+                try {
+                    const hsCfg = (typeof hotspot.config === 'string') ? JSON.parse(hotspot.config) : hotspot.config;
+                    if (hsCfg && hsCfg.animClip) {
+                        this.extras.seekTo(hsCfg.animClip, Number(hsCfg.animTime || 0));
+                    }
+                } catch (e) {
+                    // Ignore malformed config JSON.
+                }
+            }
             var audioContext = {};
             if (hotspot.type === 'audio' && hotspot.sound) {
                 audioContext = {
@@ -2358,6 +2416,14 @@ const WARN_TRIANGLES = 1000000;
                     selected: Boolean(editCfg && editCfg.requires_id == h.id)
                 }));
             context.quizOptions = quizOptions;
+
+            const clipNames = this.extras ? this.extras.getClipNames() : [];
+            context.hasAnimations = clipNames.length > 0;
+            context.animClips = clipNames.map((name) => ({
+                name,
+                selected: Boolean(editCfg && editCfg.animClip === name),
+            }));
+            context.animTime = (editCfg && typeof editCfg.animTime === 'number') ? editCfg.animTime : '';
 
             if (hotspotToEdit) {
                 var pos = hotspotToEdit.position || point;
@@ -2639,6 +2705,21 @@ const WARN_TRIANGLES = 1000000;
                 });
             });
 
+            // Capture current animation clip and timestamp for hotspot sync.
+            const captureAnimBtn = form.querySelector('.gear-capture-anim-btn');
+            if (captureAnimBtn && this.extras) {
+                captureAnimBtn.addEventListener('click', () => {
+                    const clipSelect = form.querySelector('#gear-hotspot-input-animclip-' + this.cmid);
+                    const timeInput = form.querySelector('#gear-hotspot-input-animtime-' + this.cmid);
+                    if (clipSelect && this.extras.currentClip) {
+                        clipSelect.value = this.extras.currentClip;
+                    }
+                    if (timeInput) {
+                        timeInput.value = this.extras.getCurrentTime().toFixed(2);
+                    }
+                });
+            }
+
             // Cancel button.
             form.querySelector('.gear-cancel-btn').addEventListener('click', () => {
                 form.classList.remove('active');
@@ -2800,6 +2881,16 @@ const WARN_TRIANGLES = 1000000;
                 config.callout = true;
             } else {
                 delete config.callout;
+            }
+
+            const animClipEl = form.querySelector('#gear-hotspot-input-animclip-' + this.cmid);
+            const animTimeEl = form.querySelector('#gear-hotspot-input-animtime-' + this.cmid);
+            if (animClipEl && animClipEl.value) {
+                config.animClip = animClipEl.value;
+                config.animTime = animTimeEl ? Math.max(0, parseFloat(animTimeEl.value) || 0) : 0;
+            } else {
+                delete config.animClip;
+                delete config.animTime;
             }
 
             if (!title) {

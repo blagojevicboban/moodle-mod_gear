@@ -5,6 +5,12 @@ All notable changes to mod_gear will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.1.0] - 2026-12-11
+
+### Added
+- **iOS AR Quick Look (`USDZExporter`):** On iOS/iPadOS browsers that support `<a rel="ar">` without WebXR `immersive-ar`, the AR button stays active and exports the loaded 3D models on the fly to `.usdz` (`quickLookCompatible: true`) to launch native AR Quick Look.
+- **glTF Animation Timeline Scrubber & Hotspot Sync:** Added an interactive timeline range slider and live `MM:SS.d` readout to the animation panel in `amd/src/extras.js`, plus optional animation clip and timestamp binding (`animClip` / `animTime`) with one-click time capture in the hotspot editor so opening a hotspot seeks and pauses the model on the exact animation frame.
+
 ## [4.0.1] - 2026-12-11
 
 ### Added
