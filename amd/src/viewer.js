@@ -412,7 +412,7 @@ import loader from './loader';
             var exportBtn = document.getElementById('gear-export-scene-' + this.cmid);
             if (exportBtn) {
                 exportBtn.addEventListener('click', () => {
-                    window.location.href = M.cfg.wwwroot + '/mod/gear/export_scene.php?cmid=' + this.cmid;
+                    window.location.href = M.cfg.wwwroot + '/mod/gear/export_scene.php?format=zip&cmid=' + this.cmid;
                 });
             }
 
@@ -432,6 +432,7 @@ import loader from './loader';
                         return;
                     }
                     const file = importInput.files[0];
+                    const isPackage = /\.zip$/i.test(file.name);
                     try {
                         await Notification.saveCancelPromise(
                             await Str.get_string('confirm', 'core'),
@@ -439,6 +440,11 @@ import loader from './loader';
                             await Str.get_string('import_scene', 'mod_gear')
                         );
                     } catch {
+                        importInput.value = '';
+                        return;
+                    }
+                    if (isPackage) {
+                        await this.importScenePackage(file);
                         importInput.value = '';
                         return;
                     }

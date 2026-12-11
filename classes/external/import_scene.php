@@ -72,6 +72,26 @@ class import_scene extends external_api {
             throw new \invalid_parameter_exception('Invalid JSON data');
         }
 
+        $result = self::import_data($gear, $context, $decoded, $params['mode']);
+
+        return [
+            'success' => true,
+            'count' => $result['count'],
+        ];
+    }
+
+    /**
+     * Write the scene configuration and the hotspots of a decoded scene export into an activity.
+     *
+     * @param \stdClass $gear GEAR instance record
+     * @param \context_module $context Module context
+     * @param array $decoded Decoded scene export
+     * @param string $mode 'replace' or 'merge'
+     * @return array ['count' => imported hotspots, 'idxmap' => export index => new hotspot id]
+     */
+    public static function import_data(\stdClass $gear, \context_module $context, array $decoded, string $mode): array {
+        global $DB;
+
         // Apply scene_config if present and valid JSON.
         if (isset($decoded['scene_config']) && is_string($decoded['scene_config'])) {
             $testcfg = json_decode($decoded['scene_config'], true);
@@ -81,9 +101,10 @@ class import_scene extends external_api {
         }
 
         $importedcount = 0;
+        $indextonewid = [];
         $hotspots = $decoded['hotspots'] ?? [];
         if (is_array($hotspots) && !empty($hotspots)) {
-            if ($params['mode'] === 'replace') {
+            if ($mode === 'replace') {
                 // Delete existing hotspots.
                 $fs = get_file_storage();
                 foreach ($DB->get_records('gear_hotspots', ['gearid' => $gear->id], '', 'id') as $oldh) {
@@ -92,7 +113,6 @@ class import_scene extends external_api {
                 $DB->delete_records('gear_hotspots', ['gearid' => $gear->id]);
             }
 
-            $indextonewid = [];
             $inserted = [];
             $maxorder = (int) $DB->get_field_sql('SELECT MAX(sortorder) FROM {gear_hotspots} WHERE gearid = ?', [$gear->id]);
 
@@ -135,10 +155,7 @@ class import_scene extends external_api {
             }
         }
 
-        return [
-            'success' => true,
-            'count' => $importedcount,
-        ];
+        return ['count' => $importedcount, 'idxmap' => $indextonewid ?? []];
     }
 
     /**

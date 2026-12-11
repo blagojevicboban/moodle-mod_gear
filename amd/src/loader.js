@@ -119,6 +119,35 @@ export default {
     },
 
     /**
+     * Upload a scene package (zip) to the server, which replaces the models and hotspots, then reload the page.
+     *
+     * @param {File} file The zip package
+     */
+    async importScenePackage(file) {
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('sesskey', M.cfg.sesskey);
+        try {
+            const resp = await fetch(M.cfg.wwwroot + '/mod/gear/import_package.php?cmid=' + this.cmid, {
+                method: 'POST',
+                body: formData,
+            });
+            const result = await resp.json();
+            if (!result.success) {
+                Notification.alert(await Str.get_string('error', 'core'), result.message || '');
+                return;
+            }
+            Notification.addNotification({
+                message: await Str.get_string('import_package_success', 'mod_gear', result.count),
+                type: 'success',
+            });
+            window.location.reload();
+        } catch (e) {
+            Notification.exception(e);
+        }
+    },
+
+    /**
      * Lower the render resolution for heavy models and phones, and tell the teacher when a model is too heavy.
      */
     async adaptToModelSize() {
