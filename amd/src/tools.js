@@ -23,10 +23,11 @@
 
 import * as THREE from 'three';
 import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js';
-import Ajax from 'core/ajax';
 import Notification from 'core/notification';
 import Str from 'core/str';
 import Templates from 'core/templates';
+import * as measure from './measure';
+import * as analyticsUi from './analytics_ui';
 
 const STRINGS = [
     'angle_hint', 'angle_result', 'angle_tool',
@@ -488,331 +489,43 @@ export default class SceneTools {
      * @param {string} [mode='distance'] 'distance' or 'angle'
      */
     toggleMeasureMode(mode = 'distance') {
-        if (!this.measuring && this.partsInspecting) {
-            this.setPartsPicking(false);
-        }
-        const switching = this.measuring && this.measureMode !== mode;
-        if (switching) {
-            this.clearMeasurement();
-            this.measureMode = mode;
-            if (this.measureBtn) {
-                this.measureBtn.classList.toggle('active', mode === 'distance');
-            }
-            if (this.angleBtn) {
-                this.angleBtn.classList.toggle('active', mode === 'angle');
-            }
-            this.showMeasureToast(mode === 'angle' ? this.strings.angle_hint : this.strings.measure_hint);
-            return;
-        }
-        this.measuring = !this.measuring;
-        this.measureMode = mode;
-        if (this.measuring) {
-            if (this.measureBtn) {
-                this.measureBtn.classList.toggle('active', mode === 'distance');
-            }
-            if (this.angleBtn) {
-                this.angleBtn.classList.toggle('active', mode === 'angle');
-            }
-            this.viewer.canvas.style.cursor = 'crosshair';
-            this.viewer.canvas.addEventListener('pointerdown', this.onPointerDown);
-            this.viewer.canvas.addEventListener('pointermove', this.onPointerMove);
-            this.showMeasureToast(mode === 'angle' ? this.strings.angle_hint : this.strings.measure_hint);
-        } else {
-            if (this.measureBtn) {
-                this.measureBtn.classList.remove('active');
-            }
-            if (this.angleBtn) {
-                this.angleBtn.classList.remove('active');
-            }
-            this.viewer.canvas.style.cursor = 'default';
-            this.viewer.canvas.removeEventListener('pointerdown', this.onPointerDown);
-            this.viewer.canvas.removeEventListener('pointermove', this.onPointerMove);
-            this.clearMeasurement();
-        }
+        measure.toggleMeasureMode(this, mode);
     }
 
-    /**
-     * Handle mouse click in measure mode.
-     *
-     * @param {PointerEvent} event
-     */
     handlePointerDown(event) {
-        if (!this.measuring || event.button !== 0) {
-            return;
-        }
-
-        const hit = this.raycastModel(event);
-        if (!hit) {
-            return;
-        }
-
-        event.stopPropagation();
-
-        const maxPoints = this.measureMode === 'angle' ? 3 : 2;
-        if (this.measurePoints.length >= maxPoints) {
-            this.clearMeasurement();
-        }
-
-        this.measurePoints.push(hit.point.clone());
-        const colors = [0x10b981, 0xf59e0b, 0xef4444];
-        this.createMarker(hit.point, colors[this.measurePoints.length - 1] || 0xef4444);
-
-        if (this.measureMode === 'angle' && this.measurePoints.length === 3) {
-            this.finishAngleMeasurement();
-        } else if (this.measureMode === 'distance' && this.measurePoints.length === 2) {
-            this.finishMeasurement();
-        }
+        measure.handlePointerDown(this, event);
     }
 
-    /**
-     * Handle pointer move for real-time measurement preview.
-     *
-     * @param {PointerEvent} event
-     */
     handlePointerMove(event) {
-        if (!this.measuring || this.measurePoints.length === 0) {
-            return;
-        }
-        const maxPoints = this.measureMode === 'angle' ? 3 : 2;
-        if (this.measurePoints.length >= maxPoints) {
-            return;
-        }
-
-        const hit = this.raycastModel(event);
-        if (!hit) {
-            return;
-        }
-
-        const p1 = this.measurePoints[this.measurePoints.length - 1];
-        const p2 = hit.point;
-
-        if (!this.previewLine) {
-            const geom = new THREE.BufferGeometry().setFromPoints([p1, p2]);
-            const mat = new THREE.LineDashedMaterial({
-                color: 0xf59e0b,
-                dashSize: 0.05,
-                gapSize: 0.03,
-            });
-            this.previewLine = new THREE.Line(geom, mat);
-            this.previewLine.computeLineDistances();
-            this.viewer.scene.add(this.previewLine);
-        } else {
-            const positions = this.previewLine.geometry.attributes.position.array;
-            positions[3] = p2.x;
-            positions[4] = p2.y;
-            positions[5] = p2.z;
-            this.previewLine.geometry.attributes.position.needsUpdate = true;
-            this.previewLine.computeLineDistances();
-        }
+        measure.handlePointerMove(this, event);
     }
 
-    /**
-     * Connect the two measurement points with a line and display the distance label.
-     */
     finishMeasurement() {
-        if (this.previewLine) {
-            this.viewer.scene.remove(this.previewLine);
-            if (this.previewLine.geometry) {
-                this.previewLine.geometry.dispose();
-            }
-            if (this.previewLine.material) {
-                this.previewLine.material.dispose();
-            }
-            this.previewLine = null;
-        }
-
-        const p1 = this.measurePoints[0];
-        const p2 = this.measurePoints[1];
-
-        // Draw solid connecting line.
-        const geom = new THREE.BufferGeometry().setFromPoints([p1, p2]);
-        const mat = new THREE.LineBasicMaterial({color: 0x6366f1, linewidth: 2});
-        this.measureLine = new THREE.Line(geom, mat);
-        this.viewer.scene.add(this.measureLine);
-
-        // Calculate formatted distance.
-        const dist = p1.distanceTo(p2);
-        let distStr = '';
-        if (dist < 0.01) {
-            distStr = (dist * 1000).toFixed(1) + ' mm';
-        } else if (dist < 1.0) {
-            distStr = (dist * 100).toFixed(1) + ' cm';
-        } else {
-            distStr = dist.toFixed(2) + ' m';
-        }
-
-        const labelText = (this.strings.measure_distance || 'Distance: {$a}').replace('{$a}', distStr);
-        this.showMeasureResultBadge(labelText);
+        measure.finishMeasurement(this);
     }
 
-    /**
-     * Connect three points (A-B-C) with lines and display the vertex angle at B.
-     */
     finishAngleMeasurement() {
-        if (this.previewLine) {
-            this.viewer.scene.remove(this.previewLine);
-            if (this.previewLine.geometry) {
-                this.previewLine.geometry.dispose();
-            }
-            if (this.previewLine.material) {
-                this.previewLine.material.dispose();
-            }
-            this.previewLine = null;
-        }
-
-        const [p1, p2, p3] = this.measurePoints;
-        const geom = new THREE.BufferGeometry().setFromPoints([p1, p2, p3]);
-        const mat = new THREE.LineBasicMaterial({color: 0xf59e0b, linewidth: 2});
-        this.measureLine = new THREE.Line(geom, mat);
-        this.viewer.scene.add(this.measureLine);
-
-        const v1 = new THREE.Vector3().subVectors(p1, p2);
-        const v2 = new THREE.Vector3().subVectors(p3, p2);
-        const deg = (v1.lengthSq() > 0 && v2.lengthSq() > 0)
-            ? THREE.MathUtils.radToDeg(v1.angleTo(v2)).toFixed(1)
-            : '0.0';
-
-        const labelText = (this.strings.angle_result || 'Angle: {$a}°').replace('{$a}', deg);
-        this.showMeasureResultBadge(labelText);
+        measure.finishAngleMeasurement(this);
     }
 
-    /**
-     * Display a floating badge with the measurement result and clear action.
-     *
-     * @param {string} text Formatted distance or angle text.
-     */
     showMeasureResultBadge(text) {
-        if (!this.measureLabel) {
-            const badge = document.createElement('div');
-            badge.className = 'gear-measure-badge';
-            badge.setAttribute('role', 'status');
-            this.viewer.container.appendChild(badge);
-            this.measureLabel = badge;
-        }
-
-        this.measureLabel.textContent = '';
-        const span = document.createElement('span');
-        const icon = document.createElement('i');
-        icon.className = this.measureMode === 'angle' ? 'fa fa-drafting-compass mr-1' : 'fa fa-ruler mr-1';
-        icon.setAttribute('aria-hidden', 'true');
-        span.appendChild(icon);
-        span.appendChild(document.createTextNode(text));
-
-        const clearBtn = document.createElement('button');
-        clearBtn.type = 'button';
-        clearBtn.className = 'btn btn-sm btn-outline-light ml-2 gear-measure-clear-btn';
-        clearBtn.title = this.strings.measure_clear || '';
-        clearBtn.textContent = '\u00d7';
-        clearBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            this.clearMeasurement();
-        });
-
-        this.measureLabel.appendChild(span);
-        this.measureLabel.appendChild(clearBtn);
+        measure.showMeasureResultBadge(this, text);
     }
 
-    /**
-     * Show toast instructions at the top of the viewer.
-     *
-     * @param {string} msg
-     */
     showMeasureToast(msg) {
-        let toast = this.viewer.container.querySelector('.gear-measure-toast');
-        if (!toast) {
-            toast = document.createElement('div');
-            toast.className = 'gear-measure-toast alert alert-info py-1 px-3';
-            this.viewer.container.appendChild(toast);
-        }
-        toast.textContent = msg;
-        toast.style.display = 'block';
+        measure.showMeasureToast(this, msg);
     }
 
-    /**
-     * Clear active measurement points, lines, and label.
-     */
     clearMeasurement() {
-        this.measurePoints = [];
-        this.measureMarkers.forEach((marker) => {
-            this.viewer.scene.remove(marker);
-            if (marker.geometry) {
-                marker.geometry.dispose();
-            }
-            if (marker.material) {
-                marker.material.dispose();
-            }
-        });
-        this.measureMarkers = [];
-
-        if (this.measureLine) {
-            this.viewer.scene.remove(this.measureLine);
-            if (this.measureLine.geometry) {
-                this.measureLine.geometry.dispose();
-            }
-            if (this.measureLine.material) {
-                this.measureLine.material.dispose();
-            }
-            this.measureLine = null;
-        }
-
-        if (this.previewLine) {
-            this.viewer.scene.remove(this.previewLine);
-            if (this.previewLine.geometry) {
-                this.previewLine.geometry.dispose();
-            }
-            if (this.previewLine.material) {
-                this.previewLine.material.dispose();
-            }
-            this.previewLine = null;
-        }
-
-        if (this.measureLabel) {
-            this.measureLabel.remove();
-            this.measureLabel = null;
-        }
-
-        const toast = this.viewer.container.querySelector('.gear-measure-toast');
-        if (toast) {
-            toast.style.display = 'none';
-        }
+        measure.clearMeasurement(this);
     }
 
-    /**
-     * Create a sphere marker at a 3D point.
-     *
-     * @param {THREE.Vector3} pos
-     * @param {number} color Hex color
-     */
     createMarker(pos, color) {
-        const radius = (this.viewer.hotspotScale || 1.0) * 0.05;
-        const geom = new THREE.SphereGeometry(radius, 16, 16);
-        const mat = new THREE.MeshBasicMaterial({color, depthTest: false});
-        const marker = new THREE.Mesh(geom, mat);
-        marker.renderOrder = 999;
-        marker.position.copy(pos);
-        this.viewer.scene.add(marker);
-        this.measureMarkers.push(marker);
+        measure.createMarker(this, pos, color);
     }
 
-    /**
-     * Raycast against models in the scene.
-     *
-     * @param {PointerEvent} event
-     * @returns {Object|null}
-     */
     raycastModel(event) {
-        if (!this.viewer.camera || !this.viewer.modelContainer) {
-            return null;
-        }
-        const rect = this.viewer.canvas.getBoundingClientRect();
-        const mouse = new THREE.Vector2(
-            ((event.clientX - rect.left) / rect.width) * 2 - 1,
-            -((event.clientY - rect.top) / rect.height) * 2 + 1
-        );
-        const raycaster = new THREE.Raycaster();
-        raycaster.setFromCamera(mouse, this.viewer.camera);
-        const hits = raycaster.intersectObjects(this.viewer.modelContainer.children, true);
-        return hits.length ? hits[0] : null;
+        return measure.raycastModel(this, event);
     }
 
     /**
@@ -1490,315 +1203,43 @@ export default class SceneTools {
      * @param {number} cmid
      */
     wireHeatmapAndStudy(cmid) {
-        if (this.heatmapPanel) {
-            this.heatmapPanel.querySelector('.gear-panel-close').addEventListener('click', () => {
-                if (this.heatmapActive) {
-                    this.toggleHeatmap();
-                }
-            });
-        }
-        if (this.studyBar) {
-            this.studyBar.querySelector('.gear-study-reset').addEventListener('click', () => {
-                this.studyRevealed.clear();
-                this.updateStudyProgress();
-                this.viewer.container.querySelectorAll('.gear-hotspot-label').forEach((lbl) => {
-                    lbl.classList.add('gear-study-masked');
-                });
-            });
-            this.studyBar.querySelector('.gear-study-exit').addEventListener('click', () => {
-                if (this.studyActive) {
-                    this.toggleStudyMode();
-                }
-            });
-        }
-        if (this.splitBar) {
-            const slider = document.getElementById('gear-split-slider-' + cmid);
-            if (slider) {
-                slider.addEventListener('input', (e) => {
-                    this.splitRatio = Math.max(0.1, Math.min(0.9, (parseFloat(e.target.value) || 50) / 100));
-                    if (this.splitDivider) {
-                        this.splitDivider.style.left = (this.splitRatio * 100) + '%';
-                    }
-                });
-            }
-            this.splitBar.querySelector('.gear-split-exit').addEventListener('click', () => {
-                if (this.splitActive) {
-                    this.toggleSplitView();
-                }
-            });
-        }
-        void cmid;
+        analyticsUi.wireHeatmapAndStudy(this, cmid);
     }
 
-    /**
-     * Toggle 3D Analytics Heatmap overlay for managers.
-     */
     async toggleHeatmap() {
-        await this.ensurePanelsRendered();
-        this.heatmapActive = !this.heatmapActive;
-        if (!this.heatmapActive) {
-            this.clearHeatmap();
-            if (this.heatmapPanel) {
-                this.heatmapPanel.classList.add('d-none');
-            }
-            if (this.heatmapBtn) {
-                this.heatmapBtn.classList.remove('active');
-            }
-            return;
-        }
-        this.closeFloatingPanels('heatmap');
-        if (this.heatmapBtn) {
-            this.heatmapBtn.classList.add('active');
-        }
-        if (this.heatmapPanel) {
-            this.heatmapPanel.classList.remove('d-none');
-        }
-        try {
-            const [res] = await Promise.all(Ajax.call([{
-                methodname: 'mod_gear_get_heatmap_data',
-                args: {gearid: this.viewer.gearId},
-            }]));
-            this.renderHeatmap(res.hotspots || []);
-        } catch (err) {
-            Notification.exception(err);
-        }
+        return analyticsUi.toggleHeatmap(this);
     }
 
-    /**
-     * Render 3D heatmap halos and summary stats.
-     *
-     * @param {Array} stats Per-hotspot statistics
-     */
     renderHeatmap(stats) {
-        this.clearHeatmap();
-        const summaryEl = document.getElementById('gear-heatmap-summary-' + this.viewer.cmid);
-        if (!stats.length) {
-            if (summaryEl) {
-                summaryEl.textContent = this.strings.heatmap_empty || '';
-            }
-            return;
-        }
-        let totalViews = 0;
-        let totalAttempts = 0;
-        const byId = new Map();
-        stats.forEach((s) => {
-            totalViews += s.views;
-            totalAttempts += s.attempts;
-            byId.set(Number(s.hotspotid), s);
-        });
-        (this.viewer.hotspotMeshes || []).forEach((mesh) => {
-            const st = byId.get(Number(mesh.userData.id));
-            if (!st) {
-                return;
-            }
-            let color = 0x10b981;
-            if (st.attempts > 0) {
-                if (st.errorrate >= 50) {
-                    color = 0xef4444;
-                } else if (st.errorrate >= 20) {
-                    color = 0xf59e0b;
-                }
-            }
-            const geom = new THREE.SphereGeometry(0.15, 16, 16);
-            const mat = new THREE.MeshBasicMaterial({
-                color,
-                transparent: true,
-                opacity: 0.48,
-                depthWrite: false,
-                depthTest: false,
-            });
-            const halo = new THREE.Mesh(geom, mat);
-            halo.position.copy(mesh.position);
-            halo.renderOrder = 999;
-            halo.userData.isHeatmapHalo = true;
-            this.viewer.scene.add(halo);
-            this.heatmapHalos.push(halo);
-        });
-        if (summaryEl) {
-            const tpl = this.strings.heatmap_summary || 'Views: {$a->views} | Attempts: {$a->attempts}';
-            summaryEl.textContent = tpl
-                .replace('{$a->views}', String(totalViews))
-                .replace('{$a->attempts}', String(totalAttempts));
-        }
+        analyticsUi.renderHeatmap(this, stats);
     }
 
-    /**
-     * Remove 3D heatmap halos from the scene.
-     */
     clearHeatmap() {
-        this.heatmapHalos.forEach((halo) => {
-            this.viewer.scene.remove(halo);
-            if (halo.geometry) {
-                halo.geometry.dispose();
-            }
-            if (halo.material) {
-                halo.material.dispose();
-            }
-        });
-        this.heatmapHalos = [];
+        analyticsUi.clearHeatmap(this);
     }
 
-    /**
-     * Toggle Student Study / Flashcard Mode.
-     */
     async toggleStudyMode() {
-        await this.ensurePanelsRendered();
-        this.studyActive = !this.studyActive;
-        if (this.studyBtn) {
-            this.studyBtn.classList.toggle('active', this.studyActive);
-        }
-        if (this.studyBar) {
-            this.studyBar.classList.toggle('d-none', !this.studyActive);
-        }
-        this.viewer.container.classList.toggle('gear-study-mode', this.studyActive);
-        const labels = this.viewer.container.querySelectorAll('.gear-hotspot-label');
-        if (this.studyActive) {
-            this.studyRevealed.clear();
-            labels.forEach((lbl) => lbl.classList.add('gear-study-masked'));
-            this.updateStudyProgress();
-        } else {
-            labels.forEach((lbl) => lbl.classList.remove('gear-study-masked'));
-        }
+        return analyticsUi.toggleStudyMode(this);
     }
 
-    /**
-     * Mark a hotspot as revealed in Study Mode and update progress.
-     *
-     * @param {number|string} hotspotId
-     */
     markStudyRevealed(hotspotId) {
-        if (!this.studyActive) {
-            return;
-        }
-        this.studyRevealed.add(Number(hotspotId));
-        this.updateStudyProgress();
+        analyticsUi.markStudyRevealed(this, hotspotId);
     }
 
-    /**
-     * Update Study Mode progress badge.
-     */
     updateStudyProgress() {
-        const el = document.getElementById('gear-study-progress-' + this.viewer.cmid);
-        if (!el) {
-            return;
-        }
-        const total = (this.viewer.hotspotMeshes || []).filter((m) => m.userData.type !== 'teleport').length;
-        el.textContent = `${this.studyRevealed.size} / ${total}`;
+        analyticsUi.updateStudyProgress(this);
     }
 
-    /**
-     * Export a printable HTML / PDF Study Sheet with a 3D snapshot and unlocked hotspots.
-     */
     async exportStudySheet() {
-        const renderer = this.viewer.renderer;
-        const scene = this.viewer.scene;
-        const camera = this.viewer.camera;
-        let snapshot = '';
-        if (renderer && scene && camera) {
-            renderer.render(scene, camera);
-            snapshot = renderer.domElement.toDataURL('image/png');
-        }
-        const stripTags = (html) => {
-            const doc = new DOMParser().parseFromString(html || '', 'text/html');
-            return (doc.body.textContent || '').trim();
-        };
-        const items = (this.viewer.hotspotMeshes || [])
-            .filter((m) => m.userData.type !== 'teleport')
-            .map((m, idx) => {
-                const hs = m.userData;
-                let cfg = {};
-                if (hs.config) {
-                    try {
-                        cfg = typeof hs.config === 'string' ? JSON.parse(hs.config) : hs.config;
-                    } catch (e) {
-                        cfg = {};
-                    }
-                }
-                const options = Array.isArray(cfg.options) ? cfg.options : [];
-                return {
-                    num: idx + 1,
-                    title: hs.title || '#' + hs.id,
-                    type: hs.type || 'info',
-                    text: stripTags(hs.content),
-                    has_options: options.length > 0, // eslint-disable-line camelcase
-                    options,
-                };
-            });
-        const context = {
-            title: this.viewer.config?.name || document.title,
-            generated: new Date().toISOString().slice(0, 10),
-            snapshot,
-            has_hotspots: items.length > 0, // eslint-disable-line camelcase
-            hotspots: items,
-        };
-        try {
-            const {html} = await Templates.renderForPromise('mod_gear/study_sheet', context);
-            const win = window.open('', '_blank');
-            if (win) {
-                win.document.open();
-                win.document.write(html);
-                win.document.close();
-            } else {
-                const blob = new Blob([html], {type: 'text/html;charset=utf-8'});
-                const url = URL.createObjectURL(blob);
-                const link = document.createElement('a');
-                link.href = url;
-                link.download = `gear-study-sheet-${this.viewer.cmid}.html`;
-                document.body.appendChild(link);
-                link.click();
-                document.body.removeChild(link);
-                URL.revokeObjectURL(url);
-            }
-        } catch (err) {
-            Notification.exception(err);
-        }
+        return analyticsUi.exportStudySheet(this);
     }
 
-    /**
-     * Compute mesh, triangle, and material counts for the Optimization Breakdown.
-     */
     computeModelStats() {
-        if (!this.viewer.modelContainer) {
-            return;
-        }
-        let meshes = 0;
-        let triangles = 0;
-        const materials = new Set();
-        this.viewer.modelContainer.traverse((obj) => {
-            if (!obj.isMesh || !obj.geometry) {
-                return;
-            }
-            meshes++;
-            const geom = obj.geometry;
-            if (geom.index) {
-                triangles += Math.round(geom.index.count / 3);
-            } else if (geom.attributes && geom.attributes.position) {
-                triangles += Math.round(geom.attributes.position.count / 3);
-            }
-            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-            mats.forEach((m) => {
-                if (m) {
-                    materials.add(m.uuid);
-                }
-            });
-        });
-        this.modelStats = {meshes, triangles, materials: materials.size};
-        this.updateModelStatsDisplay();
+        analyticsUi.computeModelStats(this);
     }
 
-    /**
-     * Display computed model optimization stats in the Parts Inspector panel.
-     */
     updateModelStatsDisplay() {
-        const el = document.getElementById('gear-model-stats-' + this.viewer.cmid);
-        if (!el || !this.modelStats) {
-            return;
-        }
-        const tpl = this.strings.stats_summary || 'Meshes: {$a->meshes} | Triangles: {$a->tris} | Materials: {$a->mats}';
-        el.textContent = tpl
-            .replace('{$a->meshes}', String(this.modelStats.meshes))
-            .replace('{$a->tris}', this.modelStats.triangles.toLocaleString())
-            .replace('{$a->mats}', String(this.modelStats.materials));
+        analyticsUi.updateModelStatsDisplay(this);
     }
 
     /**

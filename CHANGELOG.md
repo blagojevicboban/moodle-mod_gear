@@ -5,6 +5,15 @@ All notable changes to mod_gear will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.2.0] - 2026-12-11
+
+### Changed
+- **Frontend Modularization:** Extracted cohesive ES modules out of monolithic `amd/src/viewer.js` and `amd/src/tools.js` while keeping all public class methods backwards-compatible:
+  - `amd/src/xr.js`: WebXR AR/VR session handling, VR hand controllers, and unified iOS AR Quick Look (static USDZ URL or on-the-fly `USDZExporter`).
+  - `amd/src/ai_annotate.js`: Named-part extraction, AI auto-annotation, topic prompt modal, and content generation.
+  - `amd/src/measure.js`: 2-point distance and 3-point angle 3D measurement tools and raycasting helpers.
+  - `amd/src/analytics_ui.js`: 3D Analytics Heatmap, Study/Flashcard mode, printable Study Sheet export, and model geometry/material stats.
+
 ## [4.1.0] - 2026-12-11
 
 ### Added

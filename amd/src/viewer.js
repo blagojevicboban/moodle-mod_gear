@@ -29,7 +29,6 @@ import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {DRACOLoader} from 'three/examples/jsm/loaders/DRACOLoader.js';
 import {KTX2Loader} from 'three/examples/jsm/loaders/KTX2Loader.js';
 import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import {USDZExporter} from 'three/examples/jsm/exporters/USDZExporter.js';
 
 // Moodle AMD dependencies (external - loaded via RequireJS at runtime).
 import Ajax from 'core/ajax';
@@ -39,14 +38,14 @@ import Templates from 'core/templates';
 import Policy from 'core_ai/policy';
 import PolicyModal from 'core_ai/policymodal';
 import CustomEvents from 'core/custom_interaction_events';
-import ModalSaveCancel from 'core/modal_save_cancel';
-import ModalEvents from 'core/modal_events';
 import SyncManager from './sync';
 import SceneExtras from './extras';
 import SceneTools from './tools';
 import {pickQuestion, getBankCategories} from './bank';
 import {quizFormContext, showQuizTypeFields, renderQuizInPopup, submitQuizAnswer} from './quiz';
 import {showHelpModal, showLeaderboardModal} from './modals';
+import * as xr from './xr';
+import * as aiAnnotate from './ai_annotate';
 import {escapeHtml, htmlToText, iconEl, prefersReducedMotion} from './dom';
 
 // Above this many triangles the scene is rendered at pixel ratio 1; above the second limit the teacher is warned.
@@ -156,38 +155,7 @@ const WARN_TRIANGLES = 1000000;
          * Setup fallback UI for devices without WebXR support.
          */
         async setupFallbackUI() {
-            const fallbackMessage = await Str.get_string('webxrnotsupported', 'mod_gear');
-            const fallbackDetail = await Str.get_string('fallbackmessage', 'mod_gear');
-            const notice = document.createElement('div');
-            notice.className = 'alert alert-warning gear-fallback-notice';
-            notice.style.cssText = 'position: absolute; top: 10px; left: 10px; right: 10px; z-index: 1000; ' +
-                'background: rgba(255, 243, 205, 0.15); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); ' +
-                'border: 1px solid rgba(255, 193, 7, 0.3); border-radius: 8px; ' +
-                'color: rgba(255, 255, 255, 0.9); text-shadow: 0 1px 2px rgba(0,0,0,0.3);';
-            const detail = document.createElement('small');
-            detail.textContent = fallbackDetail;
-            notice.append(
-                iconEl('fa fa-info-circle'),
-                document.createTextNode(' ' + fallbackMessage),
-                document.createElement('br'),
-                detail
-            );
-
-            // Insert the fallback notice into the viewer container.
-            const viewerContainer = document.getElementById('gear-viewer-' + this.cmid);
-            if (viewerContainer) {
-                viewerContainer.prepend(notice);
-            }
-
-            // Hide AR/VR buttons if they exist
-            const arBtn = document.getElementById('gear-ar-' + this.cmid);
-            const vrBtn = document.getElementById('gear-vr-' + this.cmid);
-            if (arBtn) {
-                arBtn.style.display = 'none';
-            }
-            if (vrBtn) {
-                vrBtn.style.display = 'none';
-            }
+            return xr.setupFallbackUI(this);
         }
 
         /**
@@ -196,52 +164,14 @@ const WARN_TRIANGLES = 1000000;
          * @returns {boolean}
          */
         supportsQuickLook() {
-            const anchor = document.createElement('a');
-            return Boolean(anchor.relList && typeof anchor.relList.supports === 'function' && anchor.relList.supports('ar'));
+            return xr.supportsQuickLook();
         }
 
         /**
          * Check WebXR support and setup fallback if needed.
-         * Keeps the AR button active on iOS devices that support AR Quick Look (USDZ).
          */
         async checkWebXRSupport() {
-            var arBtn = document.getElementById('gear-ar-' + this.cmid);
-            var vrBtn = document.getElementById('gear-vr-' + this.cmid);
-            this.quickLookSupported = this.supportsQuickLook();
-            this.arSupported = false;
-            this.vrSupported = false;
-
-            if ('xr' in navigator) {
-                try {
-                    try {
-                        this.arSupported = await navigator.xr.isSessionSupported('immersive-ar');
-                    } catch (e) {
-                        // AR not supported - ignore.
-                    }
-
-                    try {
-                        this.vrSupported = await navigator.xr.isSessionSupported('immersive-vr');
-                    } catch (e) {
-                        // VR not supported - ignore.
-                    }
-                } catch (error) {
-                    window.console.warn('GEAR: WebXR check failed:', error);
-                }
-            }
-
-            if (!this.arSupported && this.quickLookSupported && arBtn) {
-                const qlLabel = await Str.get_string('ar_quicklook', 'mod_gear');
-                arBtn.title = qlLabel;
-                arBtn.setAttribute('aria-label', qlLabel);
-            } else if (!this.arSupported && arBtn) {
-                arBtn.style.display = 'none';
-                arBtn.disabled = true;
-            }
-
-            if (!this.vrSupported && vrBtn) {
-                vrBtn.style.display = 'none';
-                vrBtn.disabled = true;
-            }
+            return xr.checkWebXRSupport(this);
         }
 
         /**
@@ -819,119 +749,15 @@ const WARN_TRIANGLES = 1000000;
          * @returns {Map<string, Object>} Map of mesh name to {x, y, z}
          */
         collectNamedPartCenters() {
-            const partMap = new Map();
-            const box = new THREE.Box3();
-            const center = new THREE.Vector3();
-            this.modelContainer.updateMatrixWorld(true);
-            this.modelContainer.traverse((obj) => {
-                if (!obj.isMesh || !obj.name || partMap.size >= 15) {
-                    return;
-                }
-                if (/^(mesh|node|object|primitive)_?\d*$/i.test(obj.name.trim()) || partMap.has(obj.name)) {
-                    return;
-                }
-                box.setFromObject(obj);
-                box.getCenter(center);
-                partMap.set(obj.name, {x: center.x, y: center.y, z: center.z});
-            });
-            return partMap;
+            return aiAnnotate.collectNamedPartCenters(this);
         }
 
-        /**
-         * Persist a single AI-generated hotspot item.
-         *
-         * @param {Object} item AI annotation item
-         * @param {Object} pos 3D position {x, y, z}
-         * @returns {Promise<boolean>} True when saved
-         */
         async saveAutoHotspotItem(item, pos) {
-            const isQuiz = item.type === 'quiz' && Array.isArray(item.options) && item.options.length >= 2;
-            const config = isQuiz ? {
-                quizType: 'single',
-                question: item.question || item.title,
-                options: item.options,
-                correct: typeof item.correct === 'number' ? item.correct : 0,
-                points: typeof item.points === 'number' ? item.points : 10,
-                explanation: item.explanation || ''
-            } : {};
-            await Ajax.call([{
-                methodname: 'mod_gear_save_hotspot',
-                args: {
-                    id: 0,
-                    gearid: this.gearid,
-                    modelid: 0,
-                    type: isQuiz ? 'quiz' : 'info',
-                    title: item.title || item.partName,
-                    content: item.content || item.question || '',
-                    position: JSON.stringify(pos),
-                    icon: isQuiz ? 'question' : 'info',
-                    config: JSON.stringify(config),
-                    draftitemid: 0
-                }
-            }])[0];
-            return true;
+            return aiAnnotate.saveAutoHotspotItem(this, item, pos);
         }
 
-        /**
-         * Extract named meshes from loaded 3D models and auto-create AI hotspots.
-         *
-         * @param {HTMLElement} btn Trigger button
-         */
         async autoAnnotateModel(btn) {
-            if (!this.modelContainer) {
-                return;
-            }
-            const partMap = this.collectNamedPartCenters();
-
-            if (partMap.size === 0) {
-                Notification.addNotification({
-                    message: await Str.get_string('ai_auto_annotate_noparts', 'mod_gear'),
-                    type: 'warning'
-                });
-                return;
-            }
-
-            try {
-                await Notification.saveCancelPromise(
-                    await Str.get_string('ai_auto_annotate', 'mod_gear'),
-                    await Str.get_string('ai_auto_annotate_confirm', 'mod_gear', partMap.size),
-                    await Str.get_string('confirm', 'core')
-                );
-            } catch {
-                return;
-            }
-
-            if (btn) {
-                btn.disabled = true;
-            }
-            try {
-                const res = await Ajax.call([{
-                    methodname: 'mod_gear_auto_annotate',
-                    args: {
-                        gearid: this.gearid,
-                        parts: JSON.stringify(Array.from(partMap.keys()))
-                    }
-                }])[0];
-                const items = JSON.parse(res.annotations || '[]');
-                let created = 0;
-                for (const item of items) {
-                    const pos = partMap.get(item.partName);
-                    if (pos && await this.saveAutoHotspotItem(item, pos)) {
-                        created++;
-                    }
-                }
-                await this.loadHotspots();
-                Notification.addNotification({
-                    message: await Str.get_string('ai_auto_annotate_done', 'mod_gear', created),
-                    type: 'success'
-                });
-            } catch (err) {
-                Notification.exception(err);
-            } finally {
-                if (btn) {
-                    btn.disabled = false;
-                }
-            }
+            return aiAnnotate.autoAnnotateModel(this, btn);
         }
 
 
@@ -958,54 +784,19 @@ const WARN_TRIANGLES = 1000000;
          * @param {HTMLElement} button AR button element
          */
         async setupARButton(button) {
-            if (!this.arSupported && this.canOpenQuickLook()) {
-                // IPhone and iPad: no WebXR AR, but Safari opens a USDZ file in AR Quick Look.
-                button.style.display = '';
-                button.disabled = false;
-                button.addEventListener('click', () => this.openQuickLook());
-            } else if (!this.arSupported) {
-                button.disabled = true;
-                button.title = await Str.get_string('arnotsupported', 'mod_gear');
-            } else {
-                button.addEventListener('click', () => this.startARSession());
-            }
+            return xr.setupARButton(this, button);
         }
 
-        /**
-         * Whether AR Quick Look (Apple's AR viewer for USDZ files) can be used for this activity.
-         *
-         * @returns {boolean}
-         */
         canOpenQuickLook() {
-            return !!this.usdzUrl && document.createElement('a').relList.supports('ar');
+            return xr.supportsQuickLook();
         }
 
-        /**
-         * Open the USDZ version of the model in AR Quick Look.
-         */
         openQuickLook() {
-            const anchor = document.createElement('a');
-            anchor.rel = 'ar';
-            anchor.href = this.usdzUrl;
-            anchor.appendChild(document.createElement('img'));
-            document.body.appendChild(anchor);
-            anchor.click();
-            anchor.remove();
-            this.trackEvent('ar_start');
+            return xr.launchQuickLookAR(this);
         }
 
-        /**
-         * Setup VR button with WebXR check.
-         *
-         * @param {HTMLElement} button VR button element
-         */
         async setupVRButton(button) {
-            if (!this.vrSupported) {
-                button.disabled = true;
-                button.title = await Str.get_string('webxrnotsupported', 'mod_gear');
-            } else {
-                button.addEventListener('click', () => this.startVRSession());
-            }
+            return xr.setupVRButton(this, button);
         }
 
         /**
@@ -1316,101 +1107,15 @@ const WARN_TRIANGLES = 1000000;
          * Start AR session (WebXR immersive-ar or iOS AR Quick Look USDZ fallback).
          */
         async startARSession() {
-            if (!this.arSupported && this.quickLookSupported) {
-                await this.launchQuickLookAR();
-                return;
-            }
-            var session;
-            var eventDetail;
-
-            try {
-                session = await navigator.xr.requestSession('immersive-ar', {
-                    requiredFeatures: ['hit-test', 'local-floor']
-                });
-
-                this.renderer.xr.setSession(session);
-
-                eventDetail = {cmid: this.cmid};
-                document.dispatchEvent(new CustomEvent('gear:ar:started', {detail: eventDetail}));
-
-                this.trackEvent('ar_start');
-            } catch (error) {
-                Notification.exception(error);
-            }
+            return xr.startARSession(this);
         }
 
-        /**
-         * Export loaded 3D models to USDZ on the fly and launch iOS AR Quick Look.
-         */
         async launchQuickLookAR() {
-            if (!this.models || !this.models.length) {
-                Notification.addNotification({
-                    message: await Str.get_string('ar_quicklook_nomodel', 'mod_gear'),
-                    type: 'warning',
-                });
-                return;
-            }
-            const arBtn = document.getElementById('gear-ar-' + this.cmid);
-            if (arBtn) {
-                arBtn.disabled = true;
-            }
-            try {
-                const exportGroup = new THREE.Group();
-                this.models.forEach((model) => {
-                    exportGroup.add(model.clone(true));
-                });
-                const exporter = new USDZExporter();
-                const usdz = await exporter.parse(exportGroup, {quickLookCompatible: true});
-                const blob = new Blob([usdz], {type: 'model/vnd.usdz+zip'});
-                const url = URL.createObjectURL(blob);
-
-                const link = document.createElement('a');
-                link.rel = 'ar';
-                link.href = url;
-                link.download = 'gear-model-' + this.cmid + '.usdz';
-                // Safari requires a child <img> inside <a rel="ar"> to trigger AR Quick Look.
-                const img = document.createElement('img');
-                img.width = 1;
-                img.height = 1;
-                img.alt = '';
-                link.appendChild(img);
-                document.body.appendChild(link);
-                link.click();
-                link.remove();
-                setTimeout(() => URL.revokeObjectURL(url), 60000);
-
-                document.dispatchEvent(new CustomEvent('gear:ar:started', {detail: {cmid: this.cmid, quickLook: true}}));
-                this.trackEvent('ar_start');
-            } catch (error) {
-                Notification.exception(error);
-            } finally {
-                if (arBtn) {
-                    arBtn.disabled = false;
-                }
-            }
+            return xr.launchQuickLookAR(this);
         }
 
-        /**
-         * Start VR session.
-         */
         async startVRSession() {
-            var session;
-            var eventDetail;
-
-            try {
-                session = await navigator.xr.requestSession('immersive-vr', {
-                    optionalFeatures: ['local-floor', 'bounded-floor']
-                });
-
-                this.renderer.xr.setSession(session);
-
-                eventDetail = {cmid: this.cmid};
-                document.dispatchEvent(new CustomEvent('gear:vr:started', {detail: eventDetail}));
-
-                this.trackEvent('vr_start');
-            } catch (error) {
-                Notification.exception(error);
-            }
+            return xr.startVRSession(this);
         }
 
         /**
@@ -1800,69 +1505,15 @@ const WARN_TRIANGLES = 1000000;
          * Setup WebXR Controllers for VR hand interactions.
          */
         setupVRControllers() {
-            var geometry = new THREE.BufferGeometry().setFromPoints([
-                new THREE.Vector3(0, 0, 0),
-                new THREE.Vector3(0, 0, -5)
-            ]);
-            var lineMaterial = new THREE.LineBasicMaterial({color: 0xffffff, transparent: true, opacity: 0.5});
-
-            var addController = (index) => {
-                var controller = this.renderer.xr.getController(index);
-                controller.addEventListener('select', (evt) => this.onVRSelect(evt));
-
-                var line = new THREE.Line(geometry, lineMaterial);
-                line.name = 'line';
-                line.scale.z = 5;
-                controller.add(line);
-
-                this.scene.add(controller);
-                return controller;
-            };
-
-            this.vrControllers = [addController(0), addController(1)];
+            xr.setupVRControllers(this);
         }
 
-        /**
-         * Handle VR Controller Select event (Trigger button).
-         * @param {Event} event
-         */
         onVRSelect(event) {
-            var controller = event.target;
-            var tempMatrix = new THREE.Matrix4();
-            tempMatrix.identity().extractRotation(controller.matrixWorld);
-            this.raycaster.ray.origin.setFromMatrixPosition(controller.matrixWorld);
-            this.raycaster.ray.direction.set(0, 0, -1).applyMatrix4(tempMatrix);
-
-            var intersects = this.raycaster.intersectObjects(this.hotspotMeshes, false);
-            if (intersects.length > 0) {
-                var hotspotMesh = intersects[0].object;
-                if (hotspotMesh.visible) {
-                    if (hotspotMesh.userData.type === 'teleport') {
-                        this.focusHotspot(hotspotMesh.userData.id);
-                    } else {
-                        this.showHotspotPopup(hotspotMesh.userData);
-
-                        this.toggleVrAudio(hotspotMesh);
-                    }
-                }
-            }
+            xr.onVRSelect(this, event);
         }
 
-        /**
-         * Toggle the audio of an audio hotspot directly, because DOM popups are hard to click inside a headset.
-         *
-         * @param {THREE.Mesh} hotspotMesh The hotspot mesh
-         */
         toggleVrAudio(hotspotMesh) {
-            if (hotspotMesh.userData.type !== 'audio' || hotspotMesh.children.length === 0) {
-                return;
-            }
-            const audio = hotspotMesh.children[0];
-            if (audio.isPlaying) {
-                audio.pause();
-            } else {
-                audio.play();
-            }
+            xr.toggleVrAudio(hotspotMesh);
         }
 
         /**
@@ -3145,54 +2796,11 @@ const WARN_TRIANGLES = 1000000;
          * @returns {Promise<string>} The topic, or an empty string when the dialog was cancelled
          */
         async askAiTopic() {
-            const inputId = 'gear-ai-topic-' + this.cmid;
-            const label = escapeHtml(await Str.get_string('ai_prompt', 'mod_gear'));
-            const modal = await ModalSaveCancel.create({
-                title: await Str.get_string('aiassist', 'mod_gear'),
-                body: '<div class="mb-3"><label for="' + inputId + '" class="form-label">' + label + '</label>' +
-                    '<input type="text" class="form-control" id="' + inputId + '" maxlength="200"></div>',
-                removeOnClose: true,
-            });
-            const root = modal.getRoot()[0];
-            const input = root.querySelector('#' + inputId);
-            input.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter') {
-                    e.preventDefault();
-                    root.querySelector('[data-action="save"]').click();
-                }
-            });
-            return new Promise((resolve) => {
-                let topic = '';
-                modal.getRoot().on(ModalEvents.save, () => {
-                    topic = input.value.trim();
-                });
-                modal.getRoot().on(ModalEvents.hidden, () => resolve(topic));
-                modal.getRoot().on(ModalEvents.shown, () => input.focus());
-                modal.show();
-            });
+            return aiAnnotate.askAiTopic(this.cmid);
         }
 
-        /**
-         * Generate content using AI.
-         *
-         * @param {string} prompt The user prompt.
-         * @param {string} type Content type (info/quiz).
-         * @return {Promise}
-         */
         async generateContent(prompt, type) {
-            return Ajax.call([{
-                methodname: 'mod_gear_generate_content',
-                args: {
-                    gearid: this.gearid,
-                    prompt: prompt,
-                    type: type
-                }
-            }])[0].then(async(response) => {
-                if (!response.success) {
-                    throw new Error(await Str.get_string('generationfailed', 'mod_gear'));
-                }
-                return response.content;
-            });
+            return aiAnnotate.generateContent(this.gearid, prompt, type);
         }
     }
 
