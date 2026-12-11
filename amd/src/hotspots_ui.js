@@ -31,6 +31,7 @@ import CustomEvents from 'core/custom_interaction_events';
 import {pickQuestion, getBankCategories} from './bank';
 import {quizFormContext, showQuizTypeFields, renderQuizInPopup, submitQuizAnswer} from './quiz';
 import * as xr from './xr';
+import {refreshLayers, layerContext} from './layers';
 import {escapeHtml, htmlToText, iconEl, prefersReducedMotion} from './dom';
 
 /**
@@ -664,6 +665,7 @@ export default {
         menu.replaceChildren();
 
         if (this.hotspotsData.length === 0) {
+            refreshLayers(this);
             const noHotspotsStr = await Str.get_string('nohotspots', 'mod_gear');
             const empty = document.createElement('span');
             empty.className = 'dropdown-item-text text-muted';
@@ -701,6 +703,7 @@ export default {
                 Notification.exception(e);
             }
         }
+        await refreshLayers(this);
     },
 
     /**
@@ -977,6 +980,7 @@ export default {
             selected: Boolean(editCfg && editCfg.animClip === name),
         }));
         context.animTime = (editCfg && typeof editCfg.animTime === 'number') ? editCfg.animTime : '';
+        Object.assign(context, layerContext(editCfg, this.hotspotsData));
 
         if (hotspotToEdit) {
             var pos = hotspotToEdit.position || point;
@@ -1434,6 +1438,13 @@ export default {
             config.callout = true;
         } else {
             delete config.callout;
+        }
+
+        const layerEl = form.querySelector('#gear-hotspot-input-layer-' + this.cmid);
+        if (layerEl && layerEl.value.trim()) {
+            config.layer = layerEl.value.trim().slice(0, 40);
+        } else {
+            delete config.layer;
         }
 
         const animClipEl = form.querySelector('#gear-hotspot-input-animclip-' + this.cmid);

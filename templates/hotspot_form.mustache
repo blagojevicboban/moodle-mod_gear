@@ -183,6 +183,15 @@
             <label class="form-check-label" for="gear-hotspot-input-callout-{{cmid}}">{{#str}}hotspot_callout, mod_gear{{/str}}</label>
         </div>
 
+        <div class="gear-form-group">
+            <label for="gear-hotspot-input-layer-{{cmid}}">{{#str}}hotspot_layer, mod_gear{{/str}}</label>
+            <input type="text" id="gear-hotspot-input-layer-{{cmid}}" class="form-control" maxlength="40" list="gear-hotspot-layers-{{cmid}}" value="{{layer}}" aria-describedby="gear-hotspot-layer-help-{{cmid}}">
+            <datalist id="gear-hotspot-layers-{{cmid}}">
+                {{#layers}}<option value="{{name}}"></option>{{/layers}}
+            </datalist>
+            <small id="gear-hotspot-layer-help-{{cmid}}" class="form-text text-muted">{{#str}}hotspot_layer_help, mod_gear{{/str}}</small>
+        </div>
+
         {{#hasAnimations}}
         <div class="gear-form-group">
             <label for="gear-hotspot-input-animclip-{{cmid}}">{{#str}}animation_clip_sync, mod_gear{{/str}}</label>
