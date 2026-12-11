@@ -55,6 +55,7 @@ export const quizFormContext = (config) => {
         accepted: (config.acceptedAnswers || []).join('\n'),
         caseSensitive: !!config.caseSensitive,
         points: config.points || 10,
+        maxAttempts: parseInt(config.maxAttempts || 0, 10) || 0,
     };
 };
 
@@ -115,16 +116,22 @@ export const submitQuizAnswer = (viewer, hotspot, answer, popup) => {
             okBadge.textContent = msg;
             feedbackDiv.append(okBadge, ' ' + await Str.get_string('quizpointsawarded', 'mod_gear', response.score));
             await viewer.refreshHotspots();
+            submitBtn.disabled = true;
         } else {
-            const msg = await Str.get_string('quiz_incorrect', 'mod_gear');
+            const msg = response.feedback || await Str.get_string('quiz_incorrect', 'mod_gear');
             feedbackDiv.textContent = '';
             const badBadge = document.createElement('span');
             badBadge.className = 'badge badge-danger bg-danger';
             badBadge.textContent = msg;
             feedbackDiv.append(badBadge);
+            if (typeof response.attemptsremaining === 'number' && response.attemptsremaining > 0) {
+                const left = await Str.get_string('quiz_attempts_left', 'mod_gear', response.attemptsremaining);
+                feedbackDiv.append(' ' + left);
+                submitBtn.disabled = false;
+            } else {
+                submitBtn.disabled = true;
+            }
         }
-
-        submitBtn.disabled = true;
         return null;
     }).catch(Notification.exception);
 };

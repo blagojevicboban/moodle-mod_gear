@@ -133,6 +133,12 @@
                 <label for="gear-hotspot-input-points-{{cmid}}">{{#str}}quizpoints, mod_gear{{/str}}</label>
                 <input type="number" id="gear-hotspot-input-points-{{cmid}}" class="form-control" value="{{points}}" min="1">
             </div>
+            <div class="gear-form-group">
+                <label for="gear-hotspot-input-maxattempts-{{cmid}}">{{#str}}quiz_maxattempts, mod_gear{{/str}}</label>
+                <input type="number" id="gear-hotspot-input-maxattempts-{{cmid}}" class="form-control" value="{{maxAttempts}}" min="0"
+                    aria-describedby="gear-hotspot-maxattempts-help-{{cmid}}">
+                <small class="form-text text-muted" id="gear-hotspot-maxattempts-help-{{cmid}}">{{#str}}quiz_maxattempts_help, mod_gear{{/str}}</small>
+            </div>
         </div>
 
         <div id="gear-hotspot-audio-fields-{{cmid}}" style="{{^isAudio}}display:none;{{/isAudio}}">

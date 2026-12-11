@@ -46,7 +46,7 @@ import SceneTools from './tools';
 import {pickQuestion, getBankCategories} from './bank';
 import {quizFormContext, showQuizTypeFields, renderQuizInPopup, submitQuizAnswer} from './quiz';
 import {showHelpModal, showLeaderboardModal} from './modals';
-import {escapeHtml, htmlToText, prefersReducedMotion} from './dom';
+import {escapeHtml, htmlToText, iconEl, prefersReducedMotion} from './dom';
 
 // Above this many triangles the scene is rendered at pixel ratio 1; above the second limit the teacher is warned.
 const HEAVY_TRIANGLES = 500000;
@@ -156,22 +156,26 @@ const WARN_TRIANGLES = 1000000;
          */
         async setupFallbackUI() {
             const fallbackMessage = await Str.get_string('webxrnotsupported', 'mod_gear');
-            const fallbackStyle = 'position: absolute; top: 10px; left: 10px; right: 10px; z-index: 1000; ' +
+            const fallbackDetail = await Str.get_string('fallbackmessage', 'mod_gear');
+            const notice = document.createElement('div');
+            notice.className = 'alert alert-warning gear-fallback-notice';
+            notice.style.cssText = 'position: absolute; top: 10px; left: 10px; right: 10px; z-index: 1000; ' +
                 'background: rgba(255, 243, 205, 0.15); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); ' +
                 'border: 1px solid rgba(255, 193, 7, 0.3); border-radius: 8px; ' +
                 'color: rgba(255, 255, 255, 0.9); text-shadow: 0 1px 2px rgba(0,0,0,0.3);';
-            const fallbackHtml = `
-                <div class="alert alert-warning gear-fallback-notice" style="${fallbackStyle}">
-                    <i class="fa fa-info-circle" aria-hidden="true"></i>
-                    ${fallbackMessage}
-                    <br><small>${await Str.get_string('fallbackmessage', 'mod_gear')}</small>
-                </div>
-            `;
+            const detail = document.createElement('small');
+            detail.textContent = fallbackDetail;
+            notice.append(
+                iconEl('fa fa-info-circle'),
+                document.createTextNode(' ' + fallbackMessage),
+                document.createElement('br'),
+                detail
+            );
 
-            // Insert the fallback notice into the viewer container
+            // Insert the fallback notice into the viewer container.
             const viewerContainer = document.getElementById('gear-viewer-' + this.cmid);
             if (viewerContainer) {
-                viewerContainer.insertAdjacentHTML('afterbegin', fallbackHtml);
+                viewerContainer.prepend(notice);
             }
 
             // Hide AR/VR buttons if they exist
@@ -1619,11 +1623,15 @@ const WARN_TRIANGLES = 1000000;
             var icon = iconMap[hotspot.type] || 'fa-info-circle';
 
             // Build tooltip content with accessible labels.
-            var content = '<div style="display:flex;align-items:center;margin-bottom:6px;">';
-            content += '<i class="fa ' + icon + '" style="margin-right:8px;font-size:16px;color:#6366f1;" aria-hidden="true"></i>';
-            content += '<strong>' + escapeHtml(hotspot.title || this.pointLabel) + '</strong>';
-            content += '</div>';
+            var header = document.createElement('div');
+            header.style.cssText = 'display:flex;align-items:center;margin-bottom:6px;';
+            var iconNode = iconEl('fa ' + icon);
+            iconNode.style.cssText = 'margin-right:8px;font-size:16px;color:#6366f1;';
+            var titleNode = document.createElement('strong');
+            titleNode.textContent = hotspot.title || this.pointLabel;
+            header.append(iconNode, titleNode);
 
+            var nodes = [header];
             if (hotspot.content) {
                 // Strip HTML tags for tooltip description.
                 var plainText = htmlToText(hotspot.content);
@@ -1631,12 +1639,15 @@ const WARN_TRIANGLES = 1000000;
                 if (plainText.length > 100) {
                     plainText = plainText.substring(0, 100) + '...';
                 }
-                content += '<div style="opacity:0.8;font-size:12px;line-height:1.4;">' + escapeHtml(plainText) + '</div>';
+                var descNode = document.createElement('div');
+                descNode.style.cssText = 'opacity:0.8;font-size:12px;line-height:1.4;';
+                descNode.textContent = plainText;
+                nodes.push(descNode);
             }
 
             // Set accessible text for screen readers.
             this.tooltipElement.setAttribute('aria-label', (hotspot.title || this.pointLabel) + ': ' + htmlToText(hotspot.content));
-            this.tooltipElement.innerHTML = content;
+            this.tooltipElement.replaceChildren(...nodes);
 
             // Show tooltip with animation.
             this.tooltipElement.style.display = 'block';
@@ -2022,11 +2033,14 @@ const WARN_TRIANGLES = 1000000;
 
             await this.describeScene();
 
-            menu.innerHTML = '';
+            menu.replaceChildren();
 
             if (this.hotspotsData.length === 0) {
                 const noHotspotsStr = await Str.get_string('nohotspots', 'mod_gear');
-                menu.innerHTML = '<span class="dropdown-item-text text-muted">' + noHotspotsStr + '</span>';
+                const empty = document.createElement('span');
+                empty.className = 'dropdown-item-text text-muted';
+                empty.textContent = noHotspotsStr;
+                menu.appendChild(empty);
                 return;
             }
 
@@ -2263,10 +2277,12 @@ const WARN_TRIANGLES = 1000000;
                     toggleBtn.addEventListener('click', async() => {
                         if (hotspot.sound.isPlaying) {
                             hotspot.sound.pause();
-                            toggleBtn.innerHTML = '<i class="fa fa-play"></i> ' + await Str.get_string('audio_play', 'mod_gear');
+                            const label = await Str.get_string('audio_play', 'mod_gear');
+                            toggleBtn.replaceChildren(iconEl('fa fa-play'), document.createTextNode(' ' + label));
                         } else {
                             hotspot.sound.play();
-                            toggleBtn.innerHTML = '<i class="fa fa-pause"></i> ' + await Str.get_string('audio_pause', 'mod_gear');
+                            const label = await Str.get_string('audio_pause', 'mod_gear');
+                            toggleBtn.replaceChildren(iconEl('fa fa-pause'), document.createTextNode(' ' + label));
                         }
                     });
                 }
@@ -2279,7 +2295,7 @@ const WARN_TRIANGLES = 1000000;
                         if (isPlaying) {
                             window.speechSynthesis.cancel();
                             ttsBtn.classList.remove('playing');
-                            ttsBtn.innerHTML = '<i class="fa fa-volume-up text-secondary"></i>';
+                            ttsBtn.replaceChildren(iconEl('fa fa-volume-up text-secondary'));
                         } else {
                             var plainText = (hotspot.title || '') + ". " + htmlToText(hotspot.content);
                             var utterance = new SpeechSynthesisUtterance(plainText);
@@ -2287,14 +2303,14 @@ const WARN_TRIANGLES = 1000000;
 
                             utterance.onend = function() {
                                 ttsBtn.classList.remove('playing');
-                                ttsBtn.innerHTML = '<i class="fa fa-volume-up text-secondary"></i>';
+                                ttsBtn.replaceChildren(iconEl('fa fa-volume-up text-secondary'));
                             };
 
                             window.speechSynthesis.cancel();
                             window.speechSynthesis.speak(utterance);
 
                             ttsBtn.classList.add('playing');
-                            ttsBtn.innerHTML = '<i class="fa fa-stop-circle text-danger"></i>';
+                            ttsBtn.replaceChildren(iconEl('fa fa-stop-circle text-danger'));
                         }
                     });
                 }
@@ -2681,6 +2697,13 @@ const WARN_TRIANGLES = 1000000;
          */
         async buildHotspotQuizConfig(form, config, position) {
             const points = form.querySelector('#gear-hotspot-input-points-' + this.cmid).value;
+            const maxAttemptsInput = form.querySelector('#gear-hotspot-input-maxattempts-' + this.cmid);
+            const maxAttempts = maxAttemptsInput ? Math.max(0, parseInt(maxAttemptsInput.value, 10) || 0) : 0;
+            if (maxAttempts > 0) {
+                config.maxAttempts = maxAttempts;
+            } else {
+                delete config.maxAttempts;
+            }
             const catSelect = form.querySelector('#gear-hotspot-input-bankcategory-' + this.cmid);
             const bankCategoryId = catSelect ? (parseInt(catSelect.value, 10) || 0) : 0;
             if (bankCategoryId > 0) {

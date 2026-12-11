@@ -90,6 +90,20 @@ class submit_quiz extends external_api {
 
         $resolved = gear_resolve_hotspot_quiz($hotspot, (int) $USER->id, false, (int) $gear->course);
         $config = json_decode($resolved['config'], true);
+        $maxattempts = (is_array($config) && isset($config['maxAttempts'])) ? max(0, (int) $config['maxAttempts']) : 0;
+        $priorattempts = 0;
+        if ($maxattempts > 0) {
+            $priorattempts = gear_count_quiz_attempts((int) $gear->id, (int) $USER->id, (int) $hotspot->id);
+            if ($priorattempts >= $maxattempts) {
+                return [
+                    'correct' => false,
+                    'score' => 0,
+                    'feedback' => get_string('quiz_maxattempts_reached', 'mod_gear', $maxattempts),
+                    'attemptsremaining' => 0,
+                ];
+            }
+        }
+
         $correct = false;
         $score = 0;
         $feedback = '';
@@ -134,10 +148,13 @@ class submit_quiz extends external_api {
         ]);
         $event->trigger();
 
+        $attemptsremaining = $maxattempts > 0 ? max(0, $maxattempts - ($priorattempts + 1)) : -1;
+
         return [
             'correct' => $correct,
             'score' => $score,
             'feedback' => $feedback,
+            'attemptsremaining' => $attemptsremaining,
         ];
     }
 
@@ -151,6 +168,7 @@ class submit_quiz extends external_api {
             'correct' => new external_value(PARAM_BOOL, 'Is answer correct'),
             'score' => new external_value(PARAM_INT, 'Score awarded'),
             'feedback' => new external_value(PARAM_TEXT, 'Feedback message'),
+            'attemptsremaining' => new external_value(PARAM_INT, 'Remaining attempts (-1 for unlimited)', VALUE_OPTIONAL),
         ]);
     }
 }

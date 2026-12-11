@@ -98,3 +98,16 @@ export const closeDialog = (modal) => {
  * @returns {string} Plain text
  */
 export const htmlToText = (html) => new DOMParser().parseFromString(String(html ?? ''), 'text/html').body.textContent || '';
+
+/**
+ * Create a decorative FontAwesome icon element.
+ *
+ * @param {string} className Icon CSS classes (e.g. "fa fa-play")
+ * @returns {HTMLElement}
+ */
+export const iconEl = (className) => {
+    const icon = document.createElement('i');
+    icon.className = className;
+    icon.setAttribute('aria-hidden', 'true');
+    return icon;
+};

@@ -708,4 +708,79 @@ final class external_test extends \advanced_testcase {
         $this->assertTrue($right['correct']);
         $this->assertSame(20, $right['score']);
     }
+
+    /**
+     * Test per-hotspot quiz maxAttempts limit enforcement.
+     */
+    public function test_quiz_maxattempts_limit(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $gear = $this->getDataGenerator()->create_module('gear', ['course' => $course->id]);
+
+        $this->setUser($teacher);
+        $limited = save_hotspot::execute(
+            0,
+            $gear->id,
+            0,
+            'quiz',
+            'Limited quiz',
+            '<p>Pick B</p>',
+            '{"x":0,"y":0,"z":0}',
+            'question',
+            json_encode([
+                'quizType' => 'single',
+                'options' => ['A', 'B'],
+                'correctAnswer' => 1,
+                'points' => 15,
+                'maxAttempts' => 2,
+            ])
+        );
+        $unlimited = save_hotspot::execute(
+            0,
+            $gear->id,
+            0,
+            'quiz',
+            'Unlimited quiz',
+            '<p>Pick B</p>',
+            '{"x":1,"y":0,"z":0}',
+            'question',
+            json_encode([
+                'quizType' => 'single',
+                'options' => ['A', 'B'],
+                'correctAnswer' => 1,
+                'points' => 10,
+            ])
+        );
+
+        $this->setUser($student);
+        $first = submit_quiz::execute($gear->id, $limited['id'], '0');
+        $this->assertFalse($first['correct']);
+        $this->assertSame(1, $first['attemptsremaining']);
+
+        $second = submit_quiz::execute($gear->id, $limited['id'], '0');
+        $this->assertFalse($second['correct']);
+        $this->assertSame(0, $second['attemptsremaining']);
+
+        // Third attempt must be blocked even with the right answer and must not add another tracking record.
+        $blocked = submit_quiz::execute($gear->id, $limited['id'], '1');
+        $this->assertFalse($blocked['correct']);
+        $this->assertSame(0, $blocked['score']);
+        $this->assertSame(0, $blocked['attemptsremaining']);
+        $this->assertSame(get_string('quiz_maxattempts_reached', 'mod_gear', 2), $blocked['feedback']);
+        $this->assertSame(2, gear_count_quiz_attempts((int) $gear->id, (int) $student->id, (int) $limited['id']));
+
+        // Unlimited quiz returns -1 remaining attempts.
+        $open = submit_quiz::execute($gear->id, $unlimited['id'], '1');
+        $this->assertTrue($open['correct']);
+        $this->assertSame(-1, $open['attemptsremaining']);
+        $this->assertSame(1, $DB->count_records('gear_tracking', [
+            'gearid' => $gear->id,
+            'userid' => $student->id,
+            'action' => 'quiz_submit',
+        ]) - 2);
+    }
 }

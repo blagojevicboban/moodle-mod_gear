@@ -5,6 +5,15 @@ All notable changes to mod_gear will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.1] - 2026-12-11
+
+### Added
+- **Per-Hotspot Quiz Attempt Limit (`maxAttempts`):** Optional attempt cap per quiz hotspot (`0` = unlimited) in the hotspot editor, enforced server-side in `mod_gear_submit_quiz` using existing `gear_tracking` records (no schema migration required), with remaining-attempts feedback in the quiz popup and PHPUnit coverage (`test_quiz_maxattempts_limit`).
+
+### Changed
+- **Safe DOM Construction:** Replaced all remaining `innerHTML` and `insertAdjacentHTML` assignments in `amd/src/extras.js`, `amd/src/modals.js`, and `amd/src/viewer.js` with `document.createElement`, `textContent`, `replaceChildren`, and a shared `iconEl` helper in `amd/src/dom.js`.
+- **Packaging:** Synced `package.json` version with `version.php` (`4.0.1`).
+
 ## [4.0.0] - 2026-11-15
 
 ### Added

@@ -25,7 +25,7 @@ import Ajax from 'core/ajax';
 import Notification from 'core/notification';
 import Str from 'core/str';
 import Templates from 'core/templates';
-import {openDialog, closeDialog} from './dom';
+import {openDialog, closeDialog, iconEl} from './dom';
 
 /**
  * Render leaderboard table using Mustache.
@@ -70,7 +70,10 @@ export const fetchAndRenderLeaderboard = async(viewer, modal) => {
     openDialog(modal);
     const content = modal.querySelector('.gear-leaderboard-content');
     const loadingText = await Str.get_string('loading', 'mod_gear');
-    content.innerHTML = '<div class="text-center"><i class="fa fa-spinner fa-spin"></i> ' + loadingText + '</div>';
+    const loadingWrap = document.createElement('div');
+    loadingWrap.className = 'text-center';
+    loadingWrap.append(iconEl('fa fa-spinner fa-spin'), document.createTextNode(' ' + loadingText));
+    content.replaceChildren(loadingWrap);
 
     Ajax.call([{
         methodname: 'mod_gear_get_leaderboard',

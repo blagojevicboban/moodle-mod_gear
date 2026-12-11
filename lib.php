@@ -587,6 +587,9 @@ function gear_resolve_hotspot_quiz(stdClass $hotspot, int $userid, bool $canmana
         'points' => isset($decoded['points']) ? (int) $decoded['points'] : 10,
         'bankCategoryId' => $categoryid,
     ];
+    if (!empty($decoded['maxAttempts'])) {
+        $resolved['maxAttempts'] = max(0, (int) $decoded['maxAttempts']);
+    }
     if ($picked['quiztype'] === 'text') {
         $resolved['acceptedAnswers'] = $picked['accepted'];
         $resolved['caseSensitive'] = $picked['casesensitive'];
@@ -823,6 +826,29 @@ function gear_get_solved_quiz_ids(int $gearid, int $userid): array {
         }
     }
     return array_values($solved);
+}
+
+/**
+ * Count how many quiz submissions a user has recorded for a specific hotspot.
+ *
+ * @param int $gearid The gear activity id
+ * @param int $userid The user id
+ * @param int $hotspotid The hotspot id
+ * @return int Number of recorded quiz_submit attempts
+ */
+function gear_count_quiz_attempts(int $gearid, int $userid, int $hotspotid): int {
+    global $DB;
+
+    $count = 0;
+    $conditions = ['gearid' => $gearid, 'userid' => $userid, 'action' => 'quiz_submit'];
+    $records = $DB->get_records('gear_tracking', $conditions, '', 'id, data');
+    foreach ($records as $record) {
+        $data = json_decode($record->data, true);
+        if (is_array($data) && (int) ($data['hotspotid'] ?? 0) === $hotspotid) {
+            $count++;
+        }
+    }
+    return $count;
 }
 
 /**

@@ -27,7 +27,7 @@ import Notification from 'core/notification';
 import Str from 'core/str';
 import ModalSaveCancel from 'core/modal_save_cancel';
 import ModalEvents from 'core/modal_events';
-import {escapeHtml, prefersReducedMotion} from './dom';
+import {escapeHtml, iconEl, prefersReducedMotion} from './dom';
 
 const STRINGS = [
     'animation', 'animationspeed', 'defaultssaved', 'materialvariant', 'pauseanimation', 'playanimation', 'savedefaults',
@@ -164,7 +164,8 @@ export default class SceneExtras {
             const row = this.el('div', 'gear-extras-row');
             const clips = Array.from(this.actions.keys()).map((name, i) => [name, name || '#' + (i + 1)]);
             this.clipSelect = this.select(row, s.animation, clips);
-            this.playButton = this.el('button', 'btn btn-sm btn-light', '<i class="fa fa-play" aria-hidden="true"></i>');
+            this.playButton = this.el('button', 'btn btn-sm btn-light');
+            this.playButton.appendChild(iconEl('fa fa-play'));
             this.playButton.type = 'button';
             this.playButton.setAttribute('aria-pressed', 'false');
             this.playButton.title = s.playanimation;
@@ -191,14 +192,14 @@ export default class SceneExtras {
         }
         const row = this.el('div', 'gear-extras-row');
         if (hasTour) {
-            const button = this.el('button', 'btn btn-sm btn-light', '<i class="fa fa-route" aria-hidden="true"></i> ' +
-                escapeHtml(s.tour));
+            const button = this.el('button', 'btn btn-sm btn-light');
+            button.append(iconEl('fa fa-route'), document.createTextNode(' ' + s.tour));
             button.type = 'button';
             button.addEventListener('click', () => this.openTour());
             row.appendChild(button);
         }
         if (this.viewer.canManage && (this.actions.size || this.variantNames.length)) {
-            const save = this.el('button', 'btn btn-sm btn-outline-light', escapeHtml(s.savedefaults));
+            const save = this.el('button', 'btn btn-sm btn-outline-light', s.savedefaults);
             save.type = 'button';
             save.addEventListener('click', () => this.saveDefaults());
             row.appendChild(save);
@@ -214,14 +215,14 @@ export default class SceneExtras {
      *
      * @param {string} tag Tag name
      * @param {string} className Classes
-     * @param {string} [html] Inner HTML (trusted or escaped by the caller)
+     * @param {string} [text] Text content
      * @returns {HTMLElement}
      */
-    el(tag, className, html) {
+    el(tag, className, text) {
         const node = document.createElement(tag);
         node.className = className;
-        if (html) {
-            node.innerHTML = html;
+        if (text) {
+            node.textContent = text;
         }
         return node;
     }
@@ -282,7 +283,7 @@ export default class SceneExtras {
         });
         if (this.playButton) {
             const label = play ? this.strings.pauseanimation : this.strings.playanimation;
-            this.playButton.innerHTML = '<i class="fa fa-' + (play ? 'pause' : 'play') + '" aria-hidden="true"></i>';
+            this.playButton.replaceChildren(iconEl('fa fa-' + (play ? 'pause' : 'play')));
             this.playButton.title = label;
             this.playButton.setAttribute('aria-label', label);
             this.playButton.setAttribute('aria-pressed', play ? 'true' : 'false');
@@ -386,13 +387,24 @@ export default class SceneExtras {
         panel.setAttribute('role', 'region');
         panel.setAttribute('aria-label', s.tour);
         panel.hidden = true;
-        panel.innerHTML = '<div class="gear-tour-head"><strong class="gear-tour-title"></strong>' +
-            '<button type="button" class="gear-tour-close close" aria-label="' + escapeHtml(s.tourclose) +
-            '">&times;</button></div>' +
-            '<div class="gear-tour-body" aria-live="polite"></div>' +
-            '<div class="gear-tour-nav"><button type="button" class="btn btn-sm btn-light gear-tour-prev">' +
-            escapeHtml(s.tourprevious) + '</button><span class="gear-tour-count"></span>' +
-            '<button type="button" class="btn btn-sm btn-primary gear-tour-next">' + escapeHtml(s.tournext) + '</button></div>';
+        const head = this.el('div', 'gear-tour-head');
+        head.appendChild(this.el('strong', 'gear-tour-title'));
+        const closeBtn = this.el('button', 'gear-tour-close close', '\u00d7');
+        closeBtn.type = 'button';
+        closeBtn.setAttribute('aria-label', s.tourclose);
+        head.appendChild(closeBtn);
+
+        const body = this.el('div', 'gear-tour-body');
+        body.setAttribute('aria-live', 'polite');
+
+        const nav = this.el('div', 'gear-tour-nav');
+        const prevBtn = this.el('button', 'btn btn-sm btn-light gear-tour-prev', s.tourprevious);
+        prevBtn.type = 'button';
+        const nextBtn = this.el('button', 'btn btn-sm btn-primary gear-tour-next', s.tournext);
+        nextBtn.type = 'button';
+        nav.append(prevBtn, this.el('span', 'gear-tour-count'), nextBtn);
+
+        panel.append(head, body, nav);
         if (this.viewer.canManage) {
             const edit = this.el('div', 'gear-tour-edit');
             [
@@ -400,8 +412,8 @@ export default class SceneExtras {
                 ['auto', s.tourauto, 'magic'], ['delete', s.tourdelete, 'trash'],
                 ['up', s.tourmoveup, 'arrow-up'], ['down', s.tourmovedown, 'arrow-down'],
             ].forEach(([action, label, icon]) => {
-                const button = this.el('button', 'btn btn-sm btn-outline-light',
-                    '<i class="fa fa-' + icon + '" aria-hidden="true"></i>');
+                const button = this.el('button', 'btn btn-sm btn-outline-light');
+                button.appendChild(iconEl('fa fa-' + icon));
                 button.type = 'button';
                 button.dataset.action = action;
                 button.title = label;

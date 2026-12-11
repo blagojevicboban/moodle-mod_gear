@@ -1,6 +1,6 @@
 {
   "name": "moodle-mod_gear",
-  "version": "3.0.0",
+  "version": "4.0.1",
   "description": "GEAR - Immersive AR/VR Learning for Moodle",
   "repository": {
     "type": "git",
