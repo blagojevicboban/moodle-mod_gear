@@ -39,20 +39,20 @@ use mod_gear\external\track_event;
  * @category   test
  * @copyright  2026 Boban Blagojevic
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \mod_gear\external\save_hotspot
+ * @covers     \mod_gear\external\delete_hotspot
+ * @covers     \mod_gear\external\export_scene
+ * @covers     \mod_gear\external\import_scene
+ * @covers     \mod_gear\external\get_hotspots
+ * @covers     \mod_gear\external\get_bank_categories
+ * @covers     \mod_gear\external\get_bank_questions
+ * @covers     \mod_gear\external\get_heatmap_data
+ * @covers     \mod_gear\external\get_scene_data
+ * @covers     \mod_gear\external\track_event
+ * @covers     \mod_gear\external\submit_quiz
+ * @covers     \mod_gear\external\get_leaderboard
+ * @covers     \mod_gear\external\sync_session
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\mod_gear\external\save_hotspot::class)]
-#[\PHPUnit\Framework\Attributes\CoversClass(\mod_gear\external\delete_hotspot::class)]
-#[\PHPUnit\Framework\Attributes\CoversClass(\mod_gear\external\export_scene::class)]
-#[\PHPUnit\Framework\Attributes\CoversClass(\mod_gear\external\import_scene::class)]
-#[\PHPUnit\Framework\Attributes\CoversClass(\mod_gear\external\get_hotspots::class)]
-#[\PHPUnit\Framework\Attributes\CoversClass(\mod_gear\external\get_bank_categories::class)]
-#[\PHPUnit\Framework\Attributes\CoversClass(\mod_gear\external\get_bank_questions::class)]
-#[\PHPUnit\Framework\Attributes\CoversClass(\mod_gear\external\get_heatmap_data::class)]
-#[\PHPUnit\Framework\Attributes\CoversClass(\mod_gear\external\get_scene_data::class)]
-#[\PHPUnit\Framework\Attributes\CoversClass(\mod_gear\external\track_event::class)]
-#[\PHPUnit\Framework\Attributes\CoversClass(\mod_gear\external\submit_quiz::class)]
-#[\PHPUnit\Framework\Attributes\CoversClass(\mod_gear\external\get_leaderboard::class)]
-#[\PHPUnit\Framework\Attributes\CoversClass(\mod_gear\external\sync_session::class)]
 final class external_test extends \advanced_testcase {
     /**
      * Test hotspot CRUD, XSS sanitization, answer filtering, and IDOR protection.

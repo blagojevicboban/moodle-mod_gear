@@ -23,9 +23,9 @@ namespace mod_gear;
  * @category   test
  * @copyright  2026 Boban Blagojevic
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \backup_gear_activity_structure_step
+ * @covers     \restore_gear_activity_structure_step
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\backup_gear_activity_structure_step::class)]
-#[\PHPUnit\Framework\Attributes\CoversClass(\restore_gear_activity_structure_step::class)]
 final class backup_restore_test extends \advanced_testcase {
     /**
      * Duplicate an activity with the API of the running Moodle: duplicate_module() is deprecated since Moodle 5.2.

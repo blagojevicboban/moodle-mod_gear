@@ -23,8 +23,8 @@ namespace mod_gear\local;
  * @category   test
  * @copyright  2026 Boban Blagojevic
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \mod_gear\local\student_report
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\mod_gear\local\student_report::class)]
 final class student_report_test extends \advanced_testcase {
     /**
      * Views, solved quizzes, points, grade and locked hotspots are counted per student.

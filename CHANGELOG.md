@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Tests
 - Backup and restore test for `maxAttempts`, `animClip`, `animTime` and `scene_config`; the test duplicates the activity with the Moodle 5.2+ API when it exists.
 - Behat scenarios for Study Mode and heatmap controls per role and the built-in library on an empty activity.
-- PHPUnit 12 ready: `@covers` and `@dataProvider` doc-comments replaced by attributes (no more PHPUnit deprecations on Moodle 5.3).
+- Tests keep the `@covers` and `@dataProvider` doc-comments: the Moodle 4.5 code checker and PHPUnit 9.6 do not read attributes. Move to attributes when 4.5 support ends.
 
 ## [4.2.0] - 2026-12-11
 
