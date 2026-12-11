@@ -73,7 +73,7 @@ class track_event extends external_api {
 
         // Only client-side interaction events are accepted. Quiz results are written by submit_quiz only,
         // otherwise users could forge scores that feed the gradebook and the leaderboard.
-        $allowed = ['ar_start', 'vr_start', 'hotspot_click'];
+        $allowed = ['ar_start', 'vr_start', 'hotspot_click', 'view_time'];
         if (!in_array($params['action'], $allowed, true)) {
             throw new \invalid_parameter_exception('Unsupported action');
         }
@@ -88,6 +88,13 @@ class track_event extends external_api {
         $record->action = $params['action'];
         $record->data = json_encode($decoded);
         $record->timecreated = time();
+        if ($params['action'] === 'view_time') {
+            // Seconds the student spent with the model in view since the last report (a report covers at most 5 minutes).
+            $record->duration = min(300, max(0, (int) ($decoded['seconds'] ?? 0)));
+            if ($record->duration === 0) {
+                throw new \invalid_parameter_exception('Invalid data');
+            }
+        }
 
         $DB->insert_record('gear_tracking', $record);
         if ($params['action'] === 'hotspot_click') {

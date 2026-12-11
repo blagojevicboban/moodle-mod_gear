@@ -958,6 +958,55 @@ import loader from './loader';
 
 
 /**
+ * Report the seconds the student has the model in view: every 30 seconds while the tab is visible, and when the page is left.
+ *
+ * @param {GearViewer} viewer Viewer instance
+ */
+function trackViewTime(viewer) {
+    if (viewer.viewTimeTracked) {
+        return;
+    }
+    viewer.viewTimeTracked = true;
+    let visibleSince = document.hidden ? null : Date.now();
+    let pending = 0;
+    const collect = () => {
+        if (visibleSince !== null) {
+            pending += Math.round((Date.now() - visibleSince) / 1000);
+            visibleSince = Date.now();
+        }
+    };
+    const flush = (leaving) => {
+        collect();
+        const seconds = Math.min(300, pending);
+        if (seconds < 1) {
+            return;
+        }
+        pending -= seconds;
+        if (leaving && navigator.sendBeacon) {
+            const url = M.cfg.wwwroot + '/lib/ajax/service.php?sesskey=' + M.cfg.sesskey + '&info=mod_gear_track_event';
+            const args = {gearid: viewer.gearid, action: 'view_time', data: JSON.stringify({seconds})};
+            navigator.sendBeacon(url, new Blob([JSON.stringify([{index: 0, methodname: 'mod_gear_track_event', args}])],
+                {type: 'application/json'}));
+            return;
+        }
+        viewer.trackEvent('view_time', {seconds});
+    };
+    setInterval(() => {
+        if (!document.hidden) {
+            flush(false);
+        }
+    }, 30000);
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+            flush(true);
+            visibleSince = null;
+        } else {
+            visibleSince = Date.now();
+        }
+    });
+}
+
+/**
  * Initialize the GEAR viewer.
  *
  * @param {Object} options Configuration options
@@ -969,6 +1018,7 @@ function init(options) {
     // UI listeners for collaboration (Voice & Chat).
     document.addEventListener('gear:scene:loaded', async(e) => {
         if (e.detail.cmid == options.cmid) {
+            trackViewTime(viewerInstance);
             if (!options.collab) {
                 // Collaborative mode is off: no shared session, no WebRTC, no chat; hide its controls.
                 ['gear-voice-btn-', 'gear-chat-toggle-btn-', 'gear-chat-panel-'].forEach((prefix) => {

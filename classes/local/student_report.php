@@ -61,7 +61,7 @@ class student_report {
         [$insql, $params] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED);
         $params['gearid'] = $this->gear->id;
         $select = "gearid = :gearid AND userid $insql";
-        $fields = 'id, userid, action, data, timecreated';
+        $fields = 'id, userid, action, data, duration, timecreated';
         $records = $DB->get_recordset_select('gear_tracking', $select, $params, 'timecreated, id', $fields);
         foreach ($records as $record) {
             $result[(int) $record->userid][] = $record;
@@ -116,6 +116,7 @@ class student_report {
      *
      * @param stdClass[] $users Users (id, firstname, lastname and the other name fields)
      * @return array[] Rows with userid, fullname, viewed, viewable, solved, quizzes, points, maxpoints, grade, lastactivity
+     *                 and timeonmodel
      */
     public function rows(array $users): array {
         $tracking = $this->tracking(array_map(fn($u) => (int) $u->id, array_values($users)));
@@ -151,9 +152,26 @@ class student_report {
                 'maxpoints' => $maxpoints,
                 'grade' => $grade,
                 'lastactivity' => $last,
+                'timeonmodel' => $this->time_on_model($records),
             ];
         }
         return $rows;
+    }
+
+    /**
+     * Seconds a user spent with the model in view, from the view_time reports of the viewer.
+     *
+     * @param stdClass[] $records Tracking records of the user
+     * @return int Seconds
+     */
+    protected function time_on_model(array $records): int {
+        $seconds = 0;
+        foreach ($records as $record) {
+            if ($record->action === 'view_time') {
+                $seconds += (int) $record->duration;
+            }
+        }
+        return $seconds;
     }
 
     /**

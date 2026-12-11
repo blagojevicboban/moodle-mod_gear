@@ -33,7 +33,7 @@ const STRINGS = [
     'clipping_axis', 'clipping_enable', 'clipping_flip', 'clipping_offset', 'clipping_plane',
     'env_darklab', 'env_lighting', 'env_none', 'env_studio', 'env_workshop',
     'explode_factor', 'explode_reset', 'explode_view',
-    'heatmap_empty', 'heatmap_mode', 'heatmap_summary',
+    'heatmap_empty', 'heatmap_firsttry', 'heatmap_mode', 'heatmap_summary',
     'measure_clear', 'measure_distance', 'measure_hint', 'measure_tool',
     'part_hide', 'part_isolate', 'part_none_selected', 'part_selected', 'part_unnamed', 'part_xray',
     'parts_inspector', 'parts_reset',

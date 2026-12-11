@@ -28,6 +28,8 @@ require_once(__DIR__ . '/lib.php');
 $id = required_param('id', PARAM_INT); // Course module ID.
 $userid = optional_param('userid', 0, PARAM_INT); // Show the details of one student.
 $download = optional_param('download', '', PARAM_ALPHA); // Download the student progress (data format).
+$analysis = optional_param('analysis', 0, PARAM_BOOL); // Download the question analysis instead.
+
 
 $cm = get_coursemodule_from_id('gear', $id, 0, false, MUST_EXIST);
 $course = $DB->get_record('course', ['id' => $cm->course], '*', MUST_EXIST);
@@ -56,6 +58,36 @@ $formatgrade = function (?float $grade) use ($gear): string {
     return $grade === null ? '-' : format_float($grade, 2) . ' / ' . format_float((float) $gear->grade, 2);
 };
 
+$formattime = function (int $seconds): string {
+    return $seconds > 0 ? format_time($seconds) : '-';
+};
+
+if ($download !== '' && $analysis) {
+    $columns = [
+        'hotspot' => get_string('hotspot', 'mod_gear'),
+        'students' => get_string('studentswithattempts', 'mod_gear'),
+        'attempts' => get_string('attempts', 'mod_gear'),
+        'avgattempts' => get_string('avgattempts', 'mod_gear'),
+        'errorrate' => get_string('errorrate', 'mod_gear'),
+        'firstpass' => get_string('firsttrypass', 'mod_gear'),
+    ];
+    $rows = [];
+    foreach (\mod_gear\local\question_stats::for_activity((int) $gear->id) as $stat) {
+        if ($stat['type'] === 'quiz') {
+            $rows[] = [
+                'hotspot' => format_string($stat['title']),
+                'students' => $stat['students'],
+                'attempts' => $stat['attempts'],
+                'avgattempts' => $stat['avgattempts'],
+                'errorrate' => $stat['errorrate'] . '%',
+                'firstpass' => $stat['firstpass'] < 0 ? '' : $stat['firstpass'] . '%',
+            ];
+        }
+    }
+    \core\dataformat::download_data(clean_filename(format_string($gear->name) . ' questions'), $download, $columns, $rows);
+    die();
+}
+
 if ($download !== '') {
     $columns = [
         'fullname' => get_string('fullnameuser'),
@@ -63,6 +95,7 @@ if ($download !== '') {
         'solved' => get_string('quizzessolved', 'mod_gear'),
         'points' => get_string('points', 'mod_gear'),
         'grade' => get_string('grade', 'core_grades'),
+        'timeonmodel' => get_string('timeonmodel', 'mod_gear'),
         'lastactivity' => get_string('lastactivity', 'mod_gear'),
     ];
     $rows = array_map(fn($row) => [
@@ -71,6 +104,7 @@ if ($download !== '') {
         'solved' => $row['solved'] . ' / ' . $row['quizzes'],
         'points' => $row['points'] . ' / ' . $row['maxpoints'],
         'grade' => $formatgrade($row['grade']),
+        'timeonmodel' => $formattime($row['timeonmodel']),
         'lastactivity' => $row['lastactivity'] ? userdate($row['lastactivity']) : '',
     ], $progress);
     \core\dataformat::download_data(clean_filename(format_string($gear->name) . ' progress'), $download, $columns, $rows);
@@ -208,6 +242,7 @@ if (!$progress) {
         get_string('quizzessolved', 'mod_gear'),
         get_string('points', 'mod_gear'),
         get_string('grade', 'core_grades'),
+        get_string('timeonmodel', 'mod_gear'),
         get_string('lastactivity', 'mod_gear'),
     ];
     $table->data = [];
@@ -218,6 +253,7 @@ if (!$progress) {
             $row['solved'] . ' / ' . $row['quizzes'],
             $row['points'] . ' / ' . $row['maxpoints'],
             $formatgrade($row['grade']),
+            $formattime($row['timeonmodel']),
             $row['lastactivity'] ? userdate($row['lastactivity'], get_string('strftimedatetimeshort', 'langconfig')) : '-',
         ];
     }
@@ -227,6 +263,42 @@ if (!$progress) {
         $url->out_omit_querystring(),
         'download',
         ['id' => $cm->id, 'group' => (int) $groupid]
+    );
+}
+
+// Item analysis of the quiz hotspots.
+$quizstats = array_filter(
+    \mod_gear\local\question_stats::for_activity((int) $gear->id),
+    fn($stat) => $stat['type'] === 'quiz'
+);
+if ($quizstats) {
+    echo html_writer::tag('h3', get_string('questionanalysis', 'mod_gear'));
+    $table = new html_table();
+    $table->head = [
+        get_string('hotspot', 'mod_gear'),
+        get_string('studentswithattempts', 'mod_gear'),
+        get_string('attempts', 'mod_gear'),
+        get_string('avgattempts', 'mod_gear'),
+        get_string('errorrate', 'mod_gear'),
+        get_string('firsttrypass', 'mod_gear'),
+    ];
+    $table->data = [];
+    foreach ($quizstats as $stat) {
+        $table->data[] = [
+            s(format_string($stat['title'])),
+            $stat['students'],
+            $stat['attempts'],
+            $stat['avgattempts'],
+            $stat['errorrate'] . '%',
+            $stat['firstpass'] < 0 ? '-' : $stat['firstpass'] . '%',
+        ];
+    }
+    echo html_writer::table($table);
+    echo $OUTPUT->download_dataformat_selector(
+        get_string('downloadas', 'table'),
+        $url->out_omit_querystring(),
+        'download',
+        ['id' => $cm->id, 'analysis' => 1]
     );
 }
 

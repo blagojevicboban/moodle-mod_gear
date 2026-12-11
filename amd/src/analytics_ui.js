@@ -45,6 +45,32 @@ export const clearHeatmap = (tools) => {
 };
 
 /**
+ * List the quizzes with the share of students who solved them on the first try, below the heatmap summary.
+ *
+ * @param {Object} tools SceneTools instance
+ * @param {HTMLElement} summaryEl Summary element of the heatmap panel
+ * @param {Array} stats Per-hotspot statistics
+ */
+const renderQuizDifficulty = (tools, summaryEl, stats) => {
+    summaryEl.querySelector('.gear-heatmap-quizzes')?.remove();
+    const quizzes = stats.filter((s) => s.type === 'quiz' && s.firstpass >= 0);
+    if (!quizzes.length) {
+        return;
+    }
+    const tpl = tools.strings.heatmap_firsttry || 'first try {$a->pass}% of {$a->students}';
+    const list = document.createElement('ul');
+    list.className = 'gear-heatmap-quizzes list-unstyled mt-2 mb-0';
+    quizzes.forEach((s) => {
+        const item = document.createElement('li');
+        item.textContent = s.title + ': ' + tpl
+            .replace('{$a->pass}', String(s.firstpass))
+            .replace('{$a->students}', String(s.students));
+        list.appendChild(item);
+    });
+    summaryEl.appendChild(list);
+};
+
+/**
  * Render 3D heatmap halos and summary stats.
  *
  * @param {Object} tools SceneTools instance
@@ -100,6 +126,7 @@ export const renderHeatmap = (tools, stats) => {
         summaryEl.textContent = tpl
             .replace('{$a->views}', String(totalViews))
             .replace('{$a->attempts}', String(totalAttempts));
+        renderQuizDifficulty(tools, summaryEl, stats);
     }
 };
 

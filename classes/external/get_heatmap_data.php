@@ -49,8 +49,6 @@ class get_heatmap_data extends external_api {
      * @return array
      */
     public static function execute(int $gearid): array {
-        global $DB;
-
         $params = self::validate_parameters(self::execute_parameters(), [
             'gearid' => $gearid,
         ]);
@@ -60,55 +58,7 @@ class get_heatmap_data extends external_api {
         self::validate_context($context);
         require_capability('mod/gear:manage', $context);
 
-        $hotspots = $DB->get_records('gear_hotspots', ['gearid' => $cm->instance], 'id ASC', 'id, title, type');
-        $stats = [];
-        foreach ($hotspots as $hs) {
-            $stats[(int) $hs->id] = [
-                'hotspotid' => (int) $hs->id,
-                'title' => (string) $hs->title,
-                'type' => (string) $hs->type,
-                'views' => 0,
-                'attempts' => 0,
-                'correct' => 0,
-                'errorrate' => 0,
-            ];
-        }
-
-        $records = $DB->get_records_select(
-            'gear_tracking',
-            "gearid = :gearid AND action IN ('hotspot_click', 'hotspot_view', 'quiz_submit')",
-            ['gearid' => $cm->instance],
-            'id ASC',
-            'id, action, data'
-        );
-
-        foreach ($records as $rec) {
-            $data = json_decode((string) $rec->data, true);
-            $rawid = is_array($data) ? ($data['hotspotid'] ?? $data['hotspotId'] ?? 0) : 0;
-            $hid = (int) $rawid;
-            if ($hid <= 0 || !isset($stats[$hid])) {
-                continue;
-            }
-            if ($rec->action === 'hotspot_click' || $rec->action === 'hotspot_view') {
-                $stats[$hid]['views']++;
-            } else if ($rec->action === 'quiz_submit') {
-                $stats[$hid]['attempts']++;
-                if (!empty($data['correct'])) {
-                    $stats[$hid]['correct']++;
-                }
-            }
-        }
-
-        $result = [];
-        foreach ($stats as $row) {
-            if ($row['attempts'] > 0) {
-                $incorrect = $row['attempts'] - $row['correct'];
-                $row['errorrate'] = (int) round(($incorrect / $row['attempts']) * 100);
-            }
-            $result[] = $row;
-        }
-
-        return ['hotspots' => $result];
+        return ['hotspots' => \mod_gear\local\question_stats::for_activity((int) $cm->instance)];
     }
 
     /**
@@ -126,7 +76,10 @@ class get_heatmap_data extends external_api {
                     'views' => new external_value(PARAM_INT, 'Number of views'),
                     'attempts' => new external_value(PARAM_INT, 'Quiz attempts'),
                     'correct' => new external_value(PARAM_INT, 'Correct attempts'),
+                    'students' => new external_value(PARAM_INT, 'Students with at least one quiz attempt'),
                     'errorrate' => new external_value(PARAM_INT, 'Error rate percentage (0-100)'),
+                    'firstpass' => new external_value(PARAM_INT, 'Percent of students who solved on the first try, -1 if none'),
+                    'avgattempts' => new external_value(PARAM_FLOAT, 'Attempts per student'),
                 ])
             ),
         ]);
