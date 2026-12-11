@@ -23,10 +23,26 @@ namespace mod_gear;
  * @category   test
  * @copyright  2026 Boban Blagojevic
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers     \backup_gear_activity_structure_step
- * @covers     \restore_gear_activity_structure_step
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\backup_gear_activity_structure_step::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\restore_gear_activity_structure_step::class)]
 final class backup_restore_test extends \advanced_testcase {
+    /**
+     * Duplicate an activity with the API of the running Moodle: duplicate_module() is deprecated since Moodle 5.2.
+     *
+     * @param \stdClass $course Course record
+     * @param \stdClass $cm Course module record
+     * @return \cm_info|\stdClass|null The new course module
+     */
+    private function duplicate_cm(\stdClass $course, \stdClass $cm) {
+        $hasactions = class_exists(\core_courseformat\formatactions::class)
+            && method_exists(\core_courseformat\local\cmactions::class, 'duplicate');
+        if ($hasactions) {
+            return \core_courseformat\formatactions::cm($course->id)->duplicate((int) $cm->id);
+        }
+        return duplicate_module($course, $cm);
+    }
+
     /**
      * Test duplicating a GEAR activity preserves models, hotspots, and remaps requires_id.
      */
@@ -57,7 +73,7 @@ final class backup_restore_test extends \advanced_testcase {
         ]);
 
         $cm = get_coursemodule_from_id('gear', $gear->cmid, 0, false, MUST_EXIST);
-        $newcm = duplicate_module($course, $cm);
+        $newcm = $this->duplicate_cm($course, $cm);
         $this->assertNotEmpty($newcm);
 
         $newmodels = array_values($DB->get_records('gear_models', ['gearid' => $newcm->instance]));
@@ -109,7 +125,7 @@ final class backup_restore_test extends \advanced_testcase {
         $fs->create_file_from_string($filerecord, 'audio data content');
 
         // Duplicate the activity.
-        $newcm = duplicate_module($course, $cm);
+        $newcm = $this->duplicate_cm($course, $cm);
         $this->assertNotEmpty($newcm);
         $newcontext = \context_module::instance($newcm->id);
 
@@ -125,5 +141,55 @@ final class backup_restore_test extends \advanced_testcase {
         $cfg = json_decode($newhotspot->config, true);
         $this->assertNotEmpty($cfg['audioUrl']);
         $this->assertStringContainsString('hotspot_media', $cfg['audioUrl']);
+    }
+
+    /**
+     * Test duplicating a GEAR activity keeps the quiz attempt limit, the animation sync fields and the scene config.
+     */
+    public function test_duplicate_activity_keeps_attempt_limit_animation_sync_and_scene_config(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $course = $this->getDataGenerator()->create_course();
+        /** @var \mod_gear_generator $generator */
+        $generator = $this->getDataGenerator()->get_plugin_generator('mod_gear');
+
+        $sceneconfig = ['explode' => ['factor' => 1.5], 'tour' => [['title' => 'Step one', 'hotspot' => 1]], 'lights' => 'studio'];
+        $gear = $generator->create_instance([
+            'course' => $course->id,
+            'name' => 'Config GEAR',
+        ]);
+        // The scene config is built from the form fields on create, so store the one under test directly.
+        $DB->set_field('gear', 'scene_config', json_encode($sceneconfig), ['id' => $gear->id]);
+        $model = $generator->create_model(['gearid' => $gear->id, 'name' => 'gearbox.glb']);
+        $generator->create_hotspot([
+            'gearid' => $gear->id,
+            'modelid' => $model->id,
+            'type' => 'quiz',
+            'title' => 'Limited Quiz',
+            'config' => json_encode([
+                'options' => ['A', 'B'],
+                'correctAnswer' => 0,
+                'points' => 5,
+                'maxAttempts' => 3,
+                'animClip' => 'Spin',
+                'animTime' => 1.25,
+            ]),
+        ]);
+
+        $cm = get_coursemodule_from_id('gear', $gear->cmid, 0, false, MUST_EXIST);
+        $newcm = $this->duplicate_cm($course, $cm);
+        $this->assertNotEmpty($newcm);
+
+        $newgear = $DB->get_record('gear', ['id' => $newcm->instance], '*', MUST_EXIST);
+        $this->assertEquals($sceneconfig, json_decode($newgear->scene_config, true));
+
+        $newhotspots = array_values($DB->get_records('gear_hotspots', ['gearid' => $newcm->instance]));
+        $this->assertCount(1, $newhotspots);
+        $cfg = json_decode($newhotspots[0]->config, true);
+        $this->assertSame(3, $cfg['maxAttempts']);
+        $this->assertSame('Spin', $cfg['animClip']);
+        $this->assertEquals(1.25, $cfg['animTime']);
     }
 }

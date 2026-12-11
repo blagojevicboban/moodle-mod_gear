@@ -50,3 +50,17 @@ Feature: Basic GEAR activity view and permissions
     And "button[id^='gear-measure-']" "css_element" should exist
     And "button[id^='gear-export-scene-']" "css_element" should not exist
     And "button[id^='gear-import-scene-']" "css_element" should not exist
+
+  Scenario: Study Mode and heatmap controls follow the role
+    When I am on the "Demo GEAR" "gear activity" page logged in as student1
+    Then "button[id^='gear-study-']" "css_element" should exist
+    And "button[id^='gear-heatmap-']" "css_element" should not exist
+    When I am on the "Demo GEAR" "gear activity" page logged in as teacher1
+    Then "button[id^='gear-study-']" "css_element" should exist
+    And "button[id^='gear-heatmap-']" "css_element" should exist
+
+  Scenario: Built-in 3D library is offered to teachers on an empty activity
+    When I am on the "Empty GEAR" "gear activity" page logged in as teacher1
+    Then ".gear-library-section" "css_element" should exist
+    When I am on the "Empty GEAR" "gear activity" page logged in as student1
+    Then ".gear-library-section" "css_element" should not exist

@@ -31,55 +31,53 @@ module.exports = function(grunt) {
     grunt.loadNpmTasks('grunt-stylelint');
     grunt.loadNpmTasks('grunt-rollup');
 
+    // The core viewer plus on-demand chunks. Every bundle shares one Three.js build (mod_gear/three) and the chunks are
+    // loaded with import('mod_gear/<name>') only when a feature needs them.
+    const chunks = ['usdz_export', 'sync', 'measure', 'analytics_ui', 'ai_annotate'];
+    const moodleModules = [
+        'core/ajax',
+        'core/custom_interaction_events',
+        'core/modal_save_cancel',
+        'core/modal_events',
+        'core_ai/policy',
+        'core_ai/policymodal',
+        'core/notification',
+        'core/str',
+        'core/templates'
+    ];
+    const rollupTarget = (name, external) => ({
+        files: {['amd/build/' + name + '.min.js']: ['amd/src/' + name + '.js']},
+        options: {
+            format: 'amd',
+            amd: {id: 'mod_gear/' + name},
+            paths: {three: 'mod_gear/three'},
+            sourcemap: true,
+            plugins: [
+                require('@rollup/plugin-node-resolve')({browser: true, preferBuiltins: false}),
+                require('@rollup/plugin-commonjs')()
+            ],
+            external: external
+        }
+    });
+    const rollupConfig = {
+        three: rollupTarget('three', []),
+        viewer: rollupTarget('viewer', moodleModules.concat(['three'], chunks.map((c) => 'mod_gear/' + c)))
+    };
+    const uglifyConfig = {};
+    ['three', 'viewer'].concat(chunks).forEach((name) => {
+        if (name !== 'three' && name !== 'viewer') {
+            rollupConfig[name] = rollupTarget(name, moodleModules.concat(['three']));
+        }
+        uglifyConfig[name] = {
+            files: {['amd/build/' + name + '.min.js']: ['amd/build/' + name + '.min.js']},
+            options: {sourceMap: true, compress: {drop_console: false}}
+        };
+    });
+
     // Configure tasks.
     grunt.initConfig({
-        rollup: {
-            dist: {
-                files: {
-                    'amd/build/viewer.min.js': ['amd/src/viewer.js']
-                },
-                options: {
-                    format: 'amd',
-                    amd: {
-                        id: 'mod_gear/viewer'
-                    },
-                    sourcemap: true,
-                    plugins: function() {
-                        return [
-                            require('@rollup/plugin-node-resolve')({
-                                browser: true,
-                                preferBuiltins: false
-                            }),
-                            require('@rollup/plugin-commonjs')()
-                        ];
-                    }(),
-                    external: [
-                        'core/ajax',
-                        'core/custom_interaction_events',
-                        'core/modal_save_cancel',
-                        'core/modal_events',
-                        'core_ai/policy',
-                        'core_ai/policymodal',
-                        'core/notification',
-                        'core/str',
-                        'core/templates'
-                    ]
-                }
-            }
-        },
-        uglify: {
-            dist: {
-                files: {
-                    'amd/build/viewer.min.js': ['amd/build/viewer.min.js']
-                },
-                options: {
-                    sourceMap: true,
-                    compress: {
-                        drop_console: false
-                    }
-                }
-            }
-        },
+        rollup: rollupConfig,
+        uglify: uglifyConfig,
         stylelint: {
             css: {
                 src: []

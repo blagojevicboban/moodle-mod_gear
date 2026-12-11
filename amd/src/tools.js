@@ -26,8 +26,6 @@ import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.j
 import Notification from 'core/notification';
 import Str from 'core/str';
 import Templates from 'core/templates';
-import * as measure from './measure';
-import * as analyticsUi from './analytics_ui';
 
 const STRINGS = [
     'angle_hint', 'angle_result', 'angle_tool',
@@ -46,6 +44,24 @@ const STRINGS = [
     'study_mode',
     'xray_all',
 ];
+
+
+// Measure tool and the heatmap / study panels are separate chunks, fetched the first time a student or teacher uses them.
+// The promise is cached, so calls made one after another run in the same order.
+let measurePromise = null;
+let measureMod = null;
+let analyticsPromise = null;
+const loadMeasure = () => {
+    measurePromise = measurePromise || import('mod_gear/measure').then((mod) => {
+        measureMod = mod;
+        return mod;
+    });
+    return measurePromise;
+};
+const loadAnalytics = () => {
+    analyticsPromise = analyticsPromise || import('mod_gear/analytics_ui');
+    return analyticsPromise;
+};
 
 /**
  * Interactive tools for a GEAR 3D scene.
@@ -488,44 +504,64 @@ export default class SceneTools {
      *
      * @param {string} [mode='distance'] 'distance' or 'angle'
      */
-    toggleMeasureMode(mode = 'distance') {
+    async toggleMeasureMode(mode = 'distance') {
+        const measure = await loadMeasure();
         measure.toggleMeasureMode(this, mode);
     }
 
     handlePointerDown(event) {
-        measure.handlePointerDown(this, event);
+        // Only reachable while a measurement is active, so the chunk is already loaded.
+        measureMod?.handlePointerDown(this, event);
     }
 
     handlePointerMove(event) {
-        measure.handlePointerMove(this, event);
+        // Only reachable while a measurement is active, so the chunk is already loaded.
+        measureMod?.handlePointerMove(this, event);
     }
 
     finishMeasurement() {
-        measure.finishMeasurement(this);
+        // Only reachable while a measurement is active, so the chunk is already loaded.
+        measureMod?.finishMeasurement(this);
     }
 
     finishAngleMeasurement() {
-        measure.finishAngleMeasurement(this);
+        // Only reachable while a measurement is active, so the chunk is already loaded.
+        measureMod?.finishAngleMeasurement(this);
     }
 
     showMeasureResultBadge(text) {
-        measure.showMeasureResultBadge(this, text);
+        // Only reachable while a measurement is active, so the chunk is already loaded.
+        measureMod?.showMeasureResultBadge(this, text);
     }
 
     showMeasureToast(msg) {
-        measure.showMeasureToast(this, msg);
+        // Only reachable while a measurement is active, so the chunk is already loaded.
+        measureMod?.showMeasureToast(this, msg);
     }
 
     clearMeasurement() {
-        measure.clearMeasurement(this);
+        // Only reachable while a measurement is active, so the chunk is already loaded.
+        measureMod?.clearMeasurement(this);
     }
 
     createMarker(pos, color) {
-        measure.createMarker(this, pos, color);
+        // Only reachable while a measurement is active, so the chunk is already loaded.
+        measureMod?.createMarker(this, pos, color);
     }
 
     raycastModel(event) {
-        return measure.raycastModel(this, event);
+        if (!this.viewer.camera || !this.viewer.modelContainer) {
+            return null;
+        }
+        const rect = this.viewer.canvas.getBoundingClientRect();
+        const mouse = new THREE.Vector2(
+            ((event.clientX - rect.left) / rect.width) * 2 - 1,
+            -((event.clientY - rect.top) / rect.height) * 2 + 1
+        );
+        const raycaster = new THREE.Raycaster();
+        raycaster.setFromCamera(mouse, this.viewer.camera);
+        const hits = raycaster.intersectObjects(this.viewer.modelContainer.children, true);
+        return hits.length ? hits[0] : null;
     }
 
     /**
@@ -1202,43 +1238,53 @@ export default class SceneTools {
      *
      * @param {number} cmid
      */
-    wireHeatmapAndStudy(cmid) {
+    async wireHeatmapAndStudy(cmid) {
+        const analyticsUi = await loadAnalytics();
         analyticsUi.wireHeatmapAndStudy(this, cmid);
     }
 
     async toggleHeatmap() {
+        const analyticsUi = await loadAnalytics();
         return analyticsUi.toggleHeatmap(this);
     }
 
-    renderHeatmap(stats) {
+    async renderHeatmap(stats) {
+        const analyticsUi = await loadAnalytics();
         analyticsUi.renderHeatmap(this, stats);
     }
 
-    clearHeatmap() {
+    async clearHeatmap() {
+        const analyticsUi = await loadAnalytics();
         analyticsUi.clearHeatmap(this);
     }
 
     async toggleStudyMode() {
+        const analyticsUi = await loadAnalytics();
         return analyticsUi.toggleStudyMode(this);
     }
 
-    markStudyRevealed(hotspotId) {
+    async markStudyRevealed(hotspotId) {
+        const analyticsUi = await loadAnalytics();
         analyticsUi.markStudyRevealed(this, hotspotId);
     }
 
-    updateStudyProgress() {
+    async updateStudyProgress() {
+        const analyticsUi = await loadAnalytics();
         analyticsUi.updateStudyProgress(this);
     }
 
     async exportStudySheet() {
+        const analyticsUi = await loadAnalytics();
         return analyticsUi.exportStudySheet(this);
     }
 
-    computeModelStats() {
+    async computeModelStats() {
+        const analyticsUi = await loadAnalytics();
         analyticsUi.computeModelStats(this);
     }
 
-    updateModelStatsDisplay() {
+    async updateModelStatsDisplay() {
+        const analyticsUi = await loadAnalytics();
         analyticsUi.updateModelStatsDisplay(this);
     }
 

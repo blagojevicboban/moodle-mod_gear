@@ -24,28 +24,6 @@
 import * as THREE from 'three';
 
 /**
- * Raycast against models in the scene.
- *
- * @param {Object} tools SceneTools instance
- * @param {PointerEvent} event
- * @returns {Object|null}
- */
-export const raycastModel = (tools, event) => {
-    if (!tools.viewer.camera || !tools.viewer.modelContainer) {
-        return null;
-    }
-    const rect = tools.viewer.canvas.getBoundingClientRect();
-    const mouse = new THREE.Vector2(
-        ((event.clientX - rect.left) / rect.width) * 2 - 1,
-        -((event.clientY - rect.top) / rect.height) * 2 + 1
-    );
-    const raycaster = new THREE.Raycaster();
-    raycaster.setFromCamera(mouse, tools.viewer.camera);
-    const hits = raycaster.intersectObjects(tools.viewer.modelContainer.children, true);
-    return hits.length ? hits[0] : null;
-};
-
-/**
  * Create a sphere marker at a 3D point.
  *
  * @param {Object} tools SceneTools instance
@@ -301,7 +279,7 @@ export const handlePointerDown = (tools, event) => {
         return;
     }
 
-    const hit = raycastModel(tools, event);
+    const hit = tools.raycastModel(event);
     if (!hit) {
         return;
     }
@@ -339,7 +317,7 @@ export const handlePointerMove = (tools, event) => {
         return;
     }
 
-    const hit = raycastModel(tools, event);
+    const hit = tools.raycastModel(event);
     if (!hit) {
         return;
     }

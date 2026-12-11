@@ -8,12 +8,11 @@
     <a href="https://github.com/blagojevicboban/moodle-mod_gear" target="_blank" rel="noreferrer noopener"><img src="https://img.shields.io/badge/License-GPL%20v3-blue.svg" alt="License GPL v3"></a>
   </p>
 
-  <p><strong>What's New in v4.2.0</strong></p>
+  <p><strong>What's New in v4.3.0</strong></p>
   <ul>
-    <li><strong>Instant iOS AR Quick Look:</strong> iPhone and iPad users can now launch native AR Quick Look on any glTF/GLB model with on-the-fly USDZ export—no manual <code>.usdz</code> upload required.</li>
-    <li><strong>glTF Animation Timeline &amp; Hotspot Sync:</strong> scrub animated 3D models with a live time readout and optionally bind any hotspot to a specific animation clip and timestamp so opening the hotspot jumps straight to that frame.</li>
-    <li><strong>Per-Hotspot Quiz Attempt Limits:</strong> teachers can set a maximum number of attempts per quiz hotspot (0 = unlimited), enforced server-side with remaining-attempts feedback for students.</li>
-    <li><strong>Hardened &amp; Modular 3D Viewer:</strong> all remaining HTML string injections were replaced with safe DOM construction and core viewer/tool subsystems were split into clean ES modules.</li>
+    <li><strong>Lighter first load:</strong> Three.js now ships as one shared module and the collaboration, iOS AR export, measuring, analytics and AI tools are fetched only when a lesson uses them.</li>
+    <li><strong>Cleaner viewer code:</strong> hotspot interface and model loading moved into their own modules, so the main viewer file is about a third of its former size.</li>
+    <li><strong>More tests:</strong> backup and restore now covers quiz attempt limits, animation sync and the scene configuration, plus new Behat scenarios and PHPUnit 12 ready annotations.</li>
   </ul>
 
   <p><strong>Overview</strong></p>

@@ -32,9 +32,9 @@ require_once("{$CFG->dirroot}/reportbuilder/tests/helpers.php");
  * @category   test
  * @copyright  2026 Boban Blagojevic
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers     \mod_gear\reportbuilder\datasource\activity
- * @covers     \mod_gear\reportbuilder\local\entities\tracking
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\mod_gear\reportbuilder\datasource\activity::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\mod_gear\reportbuilder\local\entities\tracking::class)]
 final class activity_test extends \core_reportbuilder_testcase {
     /**
      * The default report lists the tracked actions with the user, the activity and the course.
@@ -72,11 +72,11 @@ final class activity_test extends \core_reportbuilder_testcase {
     /**
      * Test the filters of the source.
      *
-     * @dataProvider filters_provider
      * @param string $filter Filter unique identifier
      * @param array $values Filter values
      * @param bool $expected Whether the row is listed
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('filters_provider')]
     public function test_filters(string $filter, array $values, bool $expected): void {
         global $DB;
         $this->resetAfterTest();

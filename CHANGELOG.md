@@ -5,6 +5,17 @@ All notable changes to mod_gear will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.3.0] - 2026-12-11
+
+### Changed
+- **Shared Three.js module and on-demand chunks:** `amd/build` now holds `three.min.js` (only the Three.js names the plugin uses) and a lean `viewer.min.js`. These are loaded on demand with `import()`: `usdz_export` (iOS AR Quick Look), `sync` (collaboration, only when it is enabled), `measure`, `analytics_ui` and `ai_annotate`. The first load goes from 965 KB to about 800 KB; the chunks add 46 KB only when used. `Gruntfile.js` builds all bundles; the maintainer script `gen-gear-three-exports.mjs` regenerates the name list in `amd/src/three.js` when new Three.js names are used.
+- **Viewer modularization finished:** `amd/src/hotspots_ui.js` (raycasting, tooltips, navigation menu, popups, hotspot form) and `amd/src/loader.js` (glTF, Draco, KTX2 and Meshopt loader setup, progress, auto-framing) are mixed into the viewer; `viewer.js` is down from 2,880 to about 1,000 lines. YouTube and Vimeo embed URLs are built by one helper.
+
+### Tests
+- Backup and restore test for `maxAttempts`, `animClip`, `animTime` and `scene_config`; the test duplicates the activity with the Moodle 5.2+ API when it exists.
+- Behat scenarios for Study Mode and heatmap controls per role and the built-in library on an empty activity.
+- PHPUnit 12 ready: `@covers` and `@dataProvider` doc-comments replaced by attributes (no more PHPUnit deprecations on Moodle 5.3).
+
 ## [4.2.0] - 2026-12-11
 
 ### Changed

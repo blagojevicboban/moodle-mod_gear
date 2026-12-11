@@ -29,8 +29,8 @@ use core_privacy\local\request\writer;
  * @category   test
  * @copyright  2026 Boban Blagojevic
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers     \mod_gear\privacy\provider
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\mod_gear\privacy\provider::class)]
 final class provider_test extends \core_privacy\tests\provider_testcase {
     /**
      * Test that get_metadata declares tables and external services.

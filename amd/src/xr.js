@@ -22,7 +22,6 @@
  */
 
 import * as THREE from 'three';
-import {USDZExporter} from 'three/examples/jsm/exporters/USDZExporter.js';
 import Notification from 'core/notification';
 import Str from 'core/str';
 import {iconEl} from './dom';
@@ -155,6 +154,8 @@ export const launchQuickLookAR = async(viewer) => {
         viewer.models.forEach((model) => {
             exportGroup.add(model.clone(true));
         });
+        // The exporter (with fflate) is a separate chunk, fetched only when an iOS user opens AR.
+        const {USDZExporter} = await import('mod_gear/usdz_export');
         const exporter = new USDZExporter();
         const usdz = await exporter.parse(exportGroup, {quickLookCompatible: true});
         const blob = new Blob([usdz], {type: 'model/vnd.usdz+zip'});

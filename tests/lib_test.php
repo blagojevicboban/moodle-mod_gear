@@ -23,14 +23,14 @@ namespace mod_gear;
  * @category   test
  * @copyright  2026 Boban Blagojevic
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers     ::gear_add_instance
- * @covers     ::gear_update_instance
- * @covers     ::gear_delete_instance
- * @covers     ::gear_get_user_grades
- * @covers     ::gear_reset_userdata
- * @covers     ::gear_quiz_answer_is_correct
- * @covers     ::gear_filter_hotspot_config
  */
+#[\PHPUnit\Framework\Attributes\CoversFunction('gear_add_instance')]
+#[\PHPUnit\Framework\Attributes\CoversFunction('gear_update_instance')]
+#[\PHPUnit\Framework\Attributes\CoversFunction('gear_delete_instance')]
+#[\PHPUnit\Framework\Attributes\CoversFunction('gear_get_user_grades')]
+#[\PHPUnit\Framework\Attributes\CoversFunction('gear_reset_userdata')]
+#[\PHPUnit\Framework\Attributes\CoversFunction('gear_quiz_answer_is_correct')]
+#[\PHPUnit\Framework\Attributes\CoversFunction('gear_filter_hotspot_config')]
 final class lib_test extends \advanced_testcase {
     /**
      * Test creating, updating (preserving camera/flags), and deleting a GEAR instance.
