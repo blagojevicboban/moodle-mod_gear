@@ -107,6 +107,8 @@ $models = gear_get_models($gear->id, $context->id);
 $usdzurls = array_filter(array_column($models, 'usdzurl'));
 
 // Prepare JS configuration.
+$touraudiourl = moodle_url::make_pluginfile_url($context->id, 'mod_gear', 'tour_audio', 0, '/', 'x')->out(false);
+$touraudiourl = substr($touraudiourl, 0, -1);
 $jsconfig = [
     'cmid' => $cm->id,
     'gearid' => $gear->id,
@@ -121,6 +123,7 @@ $jsconfig = [
     'aiavailable' => $canmanage && gear_ai_available(),
     'peerserver' => gear_get_peer_server(),
     'usdzurl' => $usdzurls ? reset($usdzurls) : '',
+    'touraudiourl' => $touraudiourl,
     'dracopath' => (new moodle_url('/mod/gear/vendorjs/draco/'))->out(false),
     'basispath' => (new moodle_url('/mod/gear/vendorjs/basis/'))->out(false),
 ];

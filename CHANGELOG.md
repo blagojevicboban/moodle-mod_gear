@@ -5,6 +5,19 @@ All notable changes to mod_gear will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.6.0] - 2026-12-14
+
+### Added
+- **Guided tour keyframes:** every step now remembers the cross-section (axis, position, direction) next to the camera view and the explode state, and shows it again when the step opens. A step can have a narration, recorded in the browser or uploaded as an audio file (webm, ogg, mp3, m4a, wav); students get a player in the tour panel and nothing plays on its own.
+- **Reorder by dragging:** teachers see the list of steps in the tour panel; drag a step to a new place or click one to jump to it. The arrow buttons still work.
+- New file area `tour_audio` (served to people who can view the activity, included in backup and restore, removed with the activity) and `upload_tour_audio.php` (manage capability, session key, file type checked by content).
+
+### Fixed
+- The explode state of a tour step was dropped when the tour was saved; it is now kept.
+
+### Known limits
+- Scene zip packages do not carry tour narration yet; a step imported from a package has no narration.
+
 ## [4.5.0] - 2026-12-13
 
 ### Added

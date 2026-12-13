@@ -35,7 +35,8 @@ const STRINGS = [
     'tour', 'touradd', 'tourauto', 'tourcapture', 'tourclose', 'tourdelete', 'tourdeleteconfirm', 'touredit',
     'tourempty', 'tournext', 'tourprevious',
     'tourmovedown', 'tourmoveup', 'tourstep', 'tourtext', 'tourtitle', 'variantdefault', 'tourhotspot', 'tourclip',
-    'tourvariant', 'tournone',
+    'tourvariant', 'tournone', 'tourlist', 'tournarration', 'tournarrationerror', 'tournarrationrecord',
+    'tournarrationremove', 'tournarrationstop', 'tournarrationupload',
 ];
 const SPEEDS = [0.25, 0.5, 1, 1.5, 2];
 const TOUR_MS = 900;
@@ -505,6 +506,7 @@ export default class SceneExtras {
      * Close the tour panel.
      */
     closeTour() {
+        this.tourPanel.querySelector('.gear-tour-audio').pause();
         this.tourPanel.hidden = true;
         this.flight = null;
         this.panel.querySelector('button').focus();
@@ -536,8 +538,18 @@ export default class SceneExtras {
         nextBtn.type = 'button';
         nav.append(prevBtn, this.el('span', 'gear-tour-count'), nextBtn);
 
-        panel.append(head, body, nav);
+        const audio = this.el('audio', 'gear-tour-audio');
+        audio.controls = true;
+        audio.preload = 'none';
+        audio.hidden = true;
+        audio.setAttribute('aria-label', s.tournarration);
+
+        panel.append(head, body, audio, nav);
         if (this.viewer.canManage) {
+            const list = this.el('ol', 'gear-tour-list');
+            list.setAttribute('aria-label', s.tourlist);
+            this.wireTourList(list);
+            panel.appendChild(list);
             const edit = this.el('div', 'gear-tour-edit');
             [
                 ['add', s.touradd, 'plus'], ['edit', s.touredit, 'pen'], ['capture', s.tourcapture, 'camera'],
@@ -604,6 +616,16 @@ export default class SceneExtras {
             ? await Str.get_string('tourstep', 'mod_gear', {current: this.tourIndex + 1, total}) : '';
         panel.querySelector('.gear-tour-prev').disabled = !step || this.tourIndex === 0;
         panel.querySelector('.gear-tour-next').disabled = !step || this.tourIndex >= total - 1;
+        const audio = panel.querySelector('.gear-tour-audio');
+        audio.pause();
+        if (step && step.audio && this.viewer.tourAudioUrl) {
+            audio.src = this.viewer.tourAudioUrl + encodeURIComponent(step.audio);
+            audio.hidden = false;
+        } else {
+            audio.removeAttribute('src');
+            audio.hidden = true;
+        }
+        this.renderTourList();
         panel.querySelectorAll('.gear-tour-edit [data-action]').forEach((button) => {
             const a = button.dataset.action;
             const alwaysOn = a === 'add' || a === 'auto';
@@ -633,6 +655,9 @@ export default class SceneExtras {
         if (variant >= 0) {
             this.variantSelect.value = String(variant);
             await this.selectVariant(variant);
+        }
+        if (step.clipping && this.viewer.tools) {
+            this.viewer.tools.setClipping(step.clipping);
         }
         if (typeof step.explodeFactor === 'number' && this.viewer.tools) {
             this.viewer.tools.setExplodeFactor(step.explodeFactor);
@@ -756,10 +781,12 @@ export default class SceneExtras {
                 this.choiceField(id + '-clip', s.tourclip, Array.from(this.actions.keys()).map((n) => [n, n]),
                     step ? step.clip : '') +
                 this.choiceField(id + '-variant', s.tourvariant, this.variantNames.map((n) => [n, n]),
-                    step ? step.variant : ''),
+                    step ? step.variant : '') + this.narrationField(id),
             removeOnClose: true,
         });
         const root = modal.getRoot()[0];
+        const narration = {audio: step && step.audio ? step.audio : ''};
+        const stopRecording = this.wireNarration(root, id, narration);
         return new Promise((resolve) => {
             let values = null;
             modal.getRoot().on(ModalEvents.save, () => {
@@ -769,11 +796,184 @@ export default class SceneExtras {
                     hotspot: Number(root.querySelector('#' + id + '-hotspot')?.value || 0),
                     clip: root.querySelector('#' + id + '-clip')?.value || '',
                     variant: root.querySelector('#' + id + '-variant')?.value || '',
+                    audio: narration.audio,
                 };
             });
-            modal.getRoot().on(ModalEvents.hidden, () => resolve(values));
+            modal.getRoot().on(ModalEvents.hidden, () => {
+                stopRecording();
+                resolve(values);
+            });
             modal.getRoot().on(ModalEvents.shown, () => root.querySelector('#' + id + '-title').focus());
             modal.show();
+        });
+    }
+
+    /**
+     * The narration part of the step form: player, record, upload and remove.
+     *
+     * @param {string} id Prefix of the element ids
+     * @returns {string} HTML
+     */
+    narrationField(id) {
+        const s = this.strings;
+        const record = typeof MediaRecorder !== 'undefined' && navigator.mediaDevices
+            ? '<button type="button" class="btn btn-sm btn-outline-secondary mr-2" id="' + id + '-rec">' +
+                escapeHtml(s.tournarrationrecord) + '</button>' : '';
+        return '<fieldset class="mb-3"><legend class="form-label h6">' + escapeHtml(s.tournarration) + '</legend>' +
+            '<audio controls preload="none" class="d-block w-100 mb-2" id="' + id + '-audio" hidden></audio>' +
+            '<div class="d-flex flex-wrap align-items-center">' + record +
+            '<label class="btn btn-sm btn-outline-secondary mr-2 mb-0" for="' + id + '-file">' +
+            escapeHtml(s.tournarrationupload) + '</label>' +
+            '<input type="file" class="sr-only" accept="audio/*" id="' + id + '-file">' +
+            '<button type="button" class="btn btn-sm btn-outline-danger" id="' + id + '-remove">' +
+            escapeHtml(s.tournarrationremove) + '</button></div>' +
+            '<div class="small mt-1" role="status" id="' + id + '-status"></div></fieldset>';
+    }
+
+    /**
+     * Make the narration controls of the step form work.
+     *
+     * @param {HTMLElement} root Modal root
+     * @param {string} id Prefix of the element ids
+     * @param {Object} state Object whose audio property holds the file name
+     * @returns {Function} Call it when the form closes, it stops a recording that is still running
+     */
+    wireNarration(root, id, state) {
+        const s = this.strings;
+        const audio = root.querySelector('#' + id + '-audio');
+        const status = root.querySelector('#' + id + '-status');
+        const recBtn = root.querySelector('#' + id + '-rec');
+        const removeBtn = root.querySelector('#' + id + '-remove');
+        const refresh = () => {
+            if (state.audio && this.viewer.tourAudioUrl) {
+                audio.src = this.viewer.tourAudioUrl + encodeURIComponent(state.audio);
+                audio.hidden = false;
+            } else {
+                audio.removeAttribute('src');
+                audio.hidden = true;
+            }
+            removeBtn.disabled = !state.audio;
+        };
+        const send = async(blob, name) => {
+            const data = new FormData();
+            data.append('file', blob, name);
+            try {
+                const url = M.cfg.wwwroot + '/mod/gear/upload_tour_audio.php?cmid=' + this.viewer.cmid +
+                    '&sesskey=' + M.cfg.sesskey;
+                const reply = await (await fetch(url, {method: 'POST', body: data})).json();
+                if (!reply.success) {
+                    throw new Error(reply.message);
+                }
+                state.audio = reply.filename;
+                status.textContent = '';
+            } catch (e) {
+                status.textContent = s.tournarrationerror + (e.message ? ' ' + e.message : '');
+            }
+            refresh();
+        };
+        refresh();
+        removeBtn.addEventListener('click', () => {
+            state.audio = '';
+            refresh();
+        });
+        root.querySelector('#' + id + '-file').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                send(file, file.name);
+            }
+        });
+        if (!recBtn) {
+            return () => null;
+        }
+        let recorder = null;
+        recBtn.addEventListener('click', async() => {
+            if (recorder) {
+                recorder.stop();
+                return;
+            }
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({audio: true});
+                const chunks = [];
+                recorder = new MediaRecorder(stream);
+                recorder.addEventListener('dataavailable', (e) => chunks.push(e.data));
+                recorder.addEventListener('stop', () => {
+                    stream.getTracks().forEach((track) => track.stop());
+                    const type = recorder.mimeType || 'audio/webm';
+                    recorder = null;
+                    recBtn.textContent = s.tournarrationrecord;
+                    send(new Blob(chunks, {type}), 'narration.' + (type.includes('ogg') ? 'ogg' : 'webm'));
+                });
+                recorder.start();
+                recBtn.textContent = s.tournarrationstop;
+            } catch (e) {
+                status.textContent = s.tournarrationerror + ' ' + e.message;
+            }
+        });
+        // A recording still running when the form closes must release the microphone.
+        return () => recorder && recorder.stop();
+    }
+
+    /**
+     * Fill the list of steps shown to teachers.
+     */
+    renderTourList() {
+        const list = this.tourPanel.querySelector('.gear-tour-list');
+        if (!list) {
+            return;
+        }
+        list.replaceChildren(...this.tour.map((step, i) => {
+            const item = this.el('li', 'gear-tour-list-item' + (i === this.tourIndex ? ' active' : ''));
+            item.draggable = true;
+            item.dataset.index = String(i);
+            item.append(iconEl('fa fa-grip-vertical'), document.createTextNode(' ' + (step.title || '#' + (i + 1))));
+            if (step.audio) {
+                item.append(document.createTextNode(' '), iconEl('fa fa-microphone'));
+            }
+            return item;
+        }));
+    }
+
+    /**
+     * Let teachers jump to a step and drag steps into a new order.
+     *
+     * @param {HTMLElement} list The ol element
+     */
+    wireTourList(list) {
+        let from = -1;
+        list.addEventListener('click', (e) => {
+            const item = e.target.closest('li');
+            if (item) {
+                this.tourIndex = Number(item.dataset.index);
+                this.showStep(true);
+            }
+        });
+        list.addEventListener('dragstart', (e) => {
+            const item = e.target.closest('li');
+            from = item ? Number(item.dataset.index) : -1;
+            if (item) {
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/plain', String(from));
+            }
+        });
+        list.addEventListener('dragover', (e) => {
+            if (from >= 0) {
+                e.preventDefault();
+            }
+        });
+        list.addEventListener('drop', async(e) => {
+            const item = e.target.closest('li');
+            e.preventDefault();
+            const to = item ? Number(item.dataset.index) : -1;
+            if (from < 0 || to < 0 || to === from) {
+                from = -1;
+                return;
+            }
+            const [moved] = this.tour.splice(from, 1);
+            this.tour.splice(to, 0, moved);
+            this.tourIndex = to;
+            from = -1;
+            await this.saveTour();
+            this.showStep(false);
         });
     }
 
@@ -812,6 +1012,9 @@ export default class SceneExtras {
         };
         if (this.viewer.tools && typeof this.viewer.tools.explodeFactor === 'number') {
             view.explodeFactor = this.viewer.tools.explodeFactor;
+        }
+        if (this.viewer.tools && this.viewer.tools.getClipping) {
+            view.clipping = this.viewer.tools.getClipping();
         }
         return view;
     }

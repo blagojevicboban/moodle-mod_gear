@@ -73,6 +73,7 @@ import loader from './loader';
             this.dracoPath = options.dracopath || '';
             this.basisPath = options.basispath || '';
             this.usdzUrl = options.usdzurl || '';
+            this.tourAudioUrl = options.touraudiourl;
             this.sceneName = options.name || '';
 
             this.container = document.getElementById('gear-viewer-' + this.cmid);

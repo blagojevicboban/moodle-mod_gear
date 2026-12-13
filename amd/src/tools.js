@@ -468,6 +468,34 @@ export default class SceneTools {
     }
 
     /**
+     * The cross-section as it is now, in the form a tour step keeps it.
+     *
+     * @returns {Object} {enabled, axis, offset, inverted}
+     */
+    getClipping() {
+        return {
+            enabled: this.clippingActive,
+            axis: this.clippingAxis,
+            offset: Math.round(this.clippingOffset * 1e4) / 1e4,
+            inverted: this.clippingInverted,
+        };
+    }
+
+    /**
+     * Set the cross-section, for example from a tour step.
+     *
+     * @param {Object} cfg {enabled, axis, offset, inverted}
+     */
+    setClipping(cfg) {
+        this.clippingActive = Boolean(cfg.enabled);
+        this.clippingAxis = ['x', 'y', 'z'].includes(cfg.axis) ? cfg.axis : 'y';
+        this.clippingOffset = Number(cfg.offset) || 0;
+        this.clippingInverted = Boolean(cfg.inverted);
+        this.updateClippingPlane();
+        this.updateClippingPanelValues();
+    }
+
+    /**
      * Update Three.js clipping plane in the renderer.
      */
     updateClippingPlane() {

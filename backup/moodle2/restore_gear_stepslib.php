@@ -143,6 +143,7 @@ class restore_gear_activity_structure_step extends restore_activity_structure_st
         // Add related files.
         $this->add_related_files('mod_gear', 'intro', null);
         $this->add_related_files('mod_gear', 'model', null);
+        $this->add_related_files('mod_gear', 'tour_audio', null);
         $this->add_related_files('mod_gear', 'hotspot_media', 'gear_hotspot');
 
         // Update media URLs if hotspot_media files exist for restored hotspots.

@@ -404,6 +404,7 @@ function gear_delete_instance(int $id): bool {
         $fs = get_file_storage();
         $fs->delete_area_files($context->id, 'mod_gear', 'model');
         $fs->delete_area_files($context->id, 'mod_gear', 'hotspot_media');
+        $fs->delete_area_files($context->id, 'mod_gear', 'tour_audio');
     }
     $DB->delete_records('gear_sessions', ['gearid' => $id]);
     $DB->delete_records('gear_models', ['gearid' => $id]);
@@ -445,7 +446,7 @@ function gear_pluginfile(
     require_login($course, true, $cm);
     require_capability('mod/gear:view', $context);
 
-    if ($filearea !== 'model' && $filearea !== 'hotspot_media') {
+    if (!in_array($filearea, ['model', 'hotspot_media', 'tour_audio'], true)) {
         return false;
     }
 
@@ -460,7 +461,7 @@ function gear_pluginfile(
         return false;
     }
 
-    if ($filearea === 'hotspot_media') {
+    if ($filearea === 'hotspot_media' || $filearea === 'tour_audio') {
         // Media files (audio, video) must be streamable and played inline in browser.
         send_stored_file($file, 86400, 0, false, $options);
         return true;

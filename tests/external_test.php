@@ -783,4 +783,50 @@ final class external_test extends \advanced_testcase {
             'action' => 'quiz_submit',
         ]) - 2);
     }
+    /**
+     * Tour narration, cross-section and explode state are kept, and narration files that no step uses are removed.
+     */
+    public function test_tour_narration_and_clipping(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
+        /** @var \mod_gear_generator $generator */
+        $generator = $this->getDataGenerator()->get_plugin_generator('mod_gear');
+        $gear = $generator->create_instance(['course' => $course->id]);
+        $context = \context_module::instance(get_coursemodule_from_instance('gear', $gear->id)->id);
+        $fs = get_file_storage();
+        $names = ['step-0123456789ab.webm', 'step-ba9876543210.webm'];
+        foreach ($names as $name) {
+            $fs->create_file_from_string([
+                'contextid' => $context->id, 'component' => 'mod_gear', 'filearea' => 'tour_audio', 'itemid' => 0,
+                'filepath' => '/', 'filename' => $name,
+            ], 'x');
+        }
+
+        $this->setUser($teacher);
+        $step = ['title' => 'A', 'text' => 't', 'position' => [1, 2, 3], 'target' => [0, 0, 0]];
+        $tour = json_encode([
+            $step + ['audio' => $names[0], 'clipping' => ['enabled' => true, 'axis' => 'q', 'offset' => '0.5', 'inverted' => 1],
+                'explodeFactor' => 500],
+            $step + ['audio' => 'step-ffffffffffff.webm'],
+            $step + ['audio' => '../../evil.php'],
+        ]);
+        $this->assertTrue(save_scene_config::execute($gear->id, '', '', null, $tour)['success']);
+        $config = json_decode($DB->get_field('gear', 'scene_config', ['id' => $gear->id]), true);
+        $this->assertSame($names[0], $config['tour'][0]['audio']);
+        $this->assertSame(['enabled' => true, 'axis' => 'y', 'offset' => 0.5, 'inverted' => true], $config['tour'][0]['clipping']);
+        $this->assertEquals(100, $config['tour'][0]['explodeFactor']);
+        $this->assertSame('', $config['tour'][1]['audio']);
+        $this->assertSame('', $config['tour'][2]['audio']);
+        $this->assertArrayNotHasKey('clipping', $config['tour'][1]);
+
+        // The narration of the second file was never used, so it is gone; the first one stays.
+        $this->assertTrue($fs->file_exists($context->id, 'mod_gear', 'tour_audio', 0, '/', $names[0]));
+        $this->assertFalse($fs->file_exists($context->id, 'mod_gear', 'tour_audio', 0, '/', $names[1]));
+
+        // Removing the step removes its file.
+        $this->assertTrue(save_scene_config::execute($gear->id, '', '', null, json_encode([$step]))['success']);
+        $this->assertFalse($fs->file_exists($context->id, 'mod_gear', 'tour_audio', 0, '/', $names[0]));
+    }
 }

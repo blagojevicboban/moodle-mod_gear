@@ -97,6 +97,7 @@ class save_scene_config extends external_api {
         }
         if ($params['tour'] !== '') {
             $config['tour'] = self::clean_tour(json_decode($params['tour'], true), (int) $gear->id);
+            self::remove_unused_narration((int) $gear->id, $config['tour']);
         }
 
         $DB->set_field('gear', 'scene_config', json_encode($config), ['id' => $gear->id]);
@@ -158,7 +159,11 @@ class save_scene_config extends external_api {
             if ($hotspot && $gearid && !$DB->record_exists('gear_hotspots', ['id' => $hotspot, 'gearid' => $gearid])) {
                 $hotspot = 0;
             }
-            $steps[] = [
+            $audio = (string) ($step['audio'] ?? '');
+            if ($audio !== '' && !self::narration_exists($audio, $gearid)) {
+                $audio = '';
+            }
+            $clean = [
                 'title' => core_text::substr(clean_param((string) ($step['title'] ?? ''), PARAM_TEXT), 0, 120),
                 'text' => core_text::substr(clean_param((string) ($step['text'] ?? ''), PARAM_TEXT), 0, 1000),
                 'position' => $position,
@@ -166,9 +171,66 @@ class save_scene_config extends external_api {
                 'hotspot' => $hotspot,
                 'clip' => core_text::substr(clean_param((string) ($step['clip'] ?? ''), PARAM_TEXT), 0, 100),
                 'variant' => core_text::substr(clean_param((string) ($step['variant'] ?? ''), PARAM_TEXT), 0, 100),
+                'audio' => $audio,
             ];
+            if (is_array($step['clipping'] ?? null)) {
+                $axis = (string) ($step['clipping']['axis'] ?? 'y');
+                $clean['clipping'] = [
+                    'enabled' => !empty($step['clipping']['enabled']),
+                    'axis' => in_array($axis, ['x', 'y', 'z'], true) ? $axis : 'y',
+                    'offset' => round((float) ($step['clipping']['offset'] ?? 0), 4),
+                    'inverted' => !empty($step['clipping']['inverted']),
+                ];
+            }
+            if (isset($step['explodeFactor']) && is_numeric($step['explodeFactor'])) {
+                $clean['explodeFactor'] = max(0, min(100, round((float) $step['explodeFactor'], 2)));
+            }
+            $steps[] = $clean;
         }
         return $steps;
+    }
+
+    /**
+     * Whether a narration file of the tour exists. Without an activity only the form of the name is checked.
+     *
+     * @param string $filename File name given by upload_tour_audio.php
+     * @param int $gearid GEAR activity (0 to skip the check of the file)
+     * @return bool
+     */
+    public static function narration_exists(string $filename, int $gearid): bool {
+        if (!preg_match('~^step-[a-f0-9]{12}\.(webm|ogg|mp3|m4a|wav)$~', $filename)) {
+            return false;
+        }
+        if (!$gearid) {
+            return true;
+        }
+        $cm = get_coursemodule_from_instance('gear', $gearid);
+        if (!$cm) {
+            return false;
+        }
+        $contextid = context_module::instance($cm->id)->id;
+        return get_file_storage()->file_exists($contextid, 'mod_gear', 'tour_audio', 0, '/', $filename);
+    }
+
+    /**
+     * Delete the narration files that no step of the tour uses any more.
+     *
+     * @param int $gearid GEAR activity
+     * @param array $tour Cleaned tour
+     */
+    public static function remove_unused_narration(int $gearid, array $tour): void {
+        $cm = get_coursemodule_from_instance('gear', $gearid);
+        if (!$cm) {
+            return;
+        }
+        $used = array_filter(array_column($tour, 'audio'));
+        $contextid = context_module::instance($cm->id)->id;
+        $files = get_file_storage()->get_area_files($contextid, 'mod_gear', 'tour_audio', 0, 'id', false);
+        foreach ($files as $file) {
+            if (!in_array($file->get_filename(), $used, true)) {
+                $file->delete();
+            }
+        }
     }
 
     /**
