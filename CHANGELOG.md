@@ -5,6 +5,11 @@ All notable changes to mod_gear will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.5.0] - 2026-12-13
+
+### Added
+- **`mod_gear/embed` AMD module:** a small display-only viewer (orbit, animation clips, picking and highlighting of model parts) for other plugins, built as its own bundle on the shared `mod_gear/three` module. It is used by the new filter_gear, tiny_gear and qtype_gear plugins; the activity viewer is unchanged.
+
 ## [4.4.0] - 2026-12-11
 
 ### Added

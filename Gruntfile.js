@@ -34,6 +34,8 @@ module.exports = function(grunt) {
     // The core viewer plus on-demand chunks. Every bundle shares one Three.js build (mod_gear/three) and the chunks are
     // loaded with import('mod_gear/<name>') only when a feature needs them.
     const chunks = ['usdz_export', 'sync', 'measure', 'analytics_ui', 'ai_annotate'];
+    // Entry points for other plugins (filter_gear, tiny_gear, qtype_gear); the viewer never imports them.
+    const standalone = ['embed'];
     const moodleModules = [
         'core/ajax',
         'core/custom_interaction_events',
@@ -64,7 +66,7 @@ module.exports = function(grunt) {
         viewer: rollupTarget('viewer', moodleModules.concat(['three'], chunks.map((c) => 'mod_gear/' + c)))
     };
     const uglifyConfig = {};
-    ['three', 'viewer'].concat(chunks).forEach((name) => {
+    ['three', 'viewer'].concat(chunks, standalone).forEach((name) => {
         if (name !== 'three' && name !== 'viewer') {
             rollupConfig[name] = rollupTarget(name, moodleModules.concat(['three']));
         }
