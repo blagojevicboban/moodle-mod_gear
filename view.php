@@ -158,5 +158,14 @@ $templatedata = [
 
 // Output.
 echo $OUTPUT->header();
+if (!empty($gear->submissionmode)) {
+    echo $OUTPUT->render_from_template('mod_gear/submission_panel', [
+        'cansubmit' => has_capability('mod/gear:submit', $context),
+        'canmanage' => $canmanage,
+        'submissionurl' => (new moodle_url('/mod/gear/submission.php', ['id' => $cm->id]))->out(false),
+        'submissionsurl' => (new moodle_url('/mod/gear/submissions.php', ['id' => $cm->id]))->out(false),
+        'count' => $canmanage ? $DB->count_records('gear_submissions', ['gearid' => $gear->id]) : 0,
+    ]);
+}
 echo $OUTPUT->render_from_template('mod_gear/view', $templatedata);
 echo $OUTPUT->footer();

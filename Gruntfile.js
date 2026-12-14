@@ -35,7 +35,7 @@ module.exports = function(grunt) {
     // loaded with import('mod_gear/<name>') only when a feature needs them.
     const chunks = ['usdz_export', 'sync', 'measure', 'analytics_ui', 'ai_annotate'];
     // Entry points for other plugins (filter_gear, tiny_gear, qtype_gear); the viewer never imports them.
-    const standalone = ['embed'];
+    const standalone = ['embed', 'submission'];
     const moodleModules = [
         'core/ajax',
         'core/custom_interaction_events',
@@ -45,7 +45,8 @@ module.exports = function(grunt) {
         'core_ai/policymodal',
         'core/notification',
         'core/str',
-        'core/templates'
+        'core/templates',
+        'mod_gear/embed'
     ];
     const rollupTarget = (name, external) => ({
         files: {['amd/build/' + name + '.min.js']: ['amd/src/' + name + '.js']},

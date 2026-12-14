@@ -71,6 +71,10 @@ Open **Analytics Reports** in the activity. Below the totals, *Student progress*
 
 *Site administration > Reports > Report builder > Custom reports > New report*, source **GEAR activity tracking**. The report lists every tracked action (hotspot views, quiz answers, AR/VR sessions) with the user, course, activity, time and duration. Use *Aggregation* on the action column (count) and group by user to get totals per student, and the filters to limit the report to one course or activity.
 
+## Student submissions
+
+Tick *Students submit their own 3D model* in the activity settings. Students then see *My 3D model*: they fill in a title and description, upload one `.glb` file, click the model to mark points and describe each of them, save the points and hand the model in. You see *Submissions* with the list of students; open one to look at the model, read the points, give a grade and a feedback. The grade goes to the gradebook. A student can take a model back to edit it until you grade it.
+
 ## Animations, variants and tour
 
 - If the model has animations, a panel appears at the bottom left of the viewer: choose a clip, play/pause it and change the speed. Models with material variants also get a *Material variant* selector. Pick what students should see first and press **Save as default**.

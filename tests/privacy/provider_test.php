@@ -39,7 +39,7 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         $collection = new collection('mod_gear');
         $newcollection = provider::get_metadata($collection);
         $itemcollection = $newcollection->get_collection();
-        $this->assertCount(4, $itemcollection);
+        $this->assertCount(6, $itemcollection);
     }
 
     /**

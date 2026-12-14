@@ -58,6 +58,21 @@ class provider implements
             'timemodified' => 'privacy:metadata:gear_sessions:timemodified',
         ], 'privacy:metadata:gear_sessions');
 
+        $collection->add_database_table('gear_submissions', [
+            'gearid' => 'privacy:metadata:gear_submissions:gearid',
+            'userid' => 'privacy:metadata:gear_submissions:userid',
+            'title' => 'privacy:metadata:gear_submissions:title',
+            'description' => 'privacy:metadata:gear_submissions:description',
+            'filename' => 'privacy:metadata:gear_submissions:filename',
+            'points' => 'privacy:metadata:gear_submissions:points',
+            'status' => 'privacy:metadata:gear_submissions:status',
+            'grade' => 'privacy:metadata:gear_submissions:grade',
+            'feedback' => 'privacy:metadata:gear_submissions:feedback',
+            'grader' => 'privacy:metadata:gear_submissions:grader',
+            'timemodified' => 'privacy:metadata:gear_submissions:timemodified',
+        ], 'privacy:metadata:gear_submissions');
+        $collection->add_subsystem_link('core_files', [], 'privacy:metadata:core_files');
+
         $collection->add_subsystem_link('core_ai', [], 'privacy:metadata:core_ai');
 
         $collection->add_external_location_link('peerjs', [
@@ -84,12 +99,14 @@ class provider implements
                JOIN {gear} g ON g.id = cm.instance
                LEFT JOIN {gear_tracking} gt ON gt.gearid = g.id AND gt.userid = :userid1
                LEFT JOIN {gear_sessions} gs ON gs.gearid = g.id AND gs.userid = :userid2
-              WHERE gt.id IS NOT NULL OR gs.id IS NOT NULL",
+               LEFT JOIN {gear_submissions} gsub ON gsub.gearid = g.id AND gsub.userid = :userid3
+              WHERE gt.id IS NOT NULL OR gs.id IS NOT NULL OR gsub.id IS NOT NULL",
             [
                 'contextlevel' => CONTEXT_MODULE,
                 'modname' => 'gear',
                 'userid1' => $userid,
                 'userid2' => $userid,
+                'userid3' => $userid,
             ]
         );
 
@@ -138,6 +155,29 @@ class provider implements
                 writer::with_context($context)->export_data($subcontext, (object) ['tracking' => $data]);
             }
 
+            // Export the submitted model, its points and the grade.
+            $submission = $DB->get_record('gear_submissions', ['gearid' => $cm->instance, 'userid' => $user->id]);
+            if ($submission) {
+                writer::with_context($context)->export_data(
+                    array_merge($subcontext, [get_string('submission', 'mod_gear')]),
+                    (object) [
+                        'title' => $submission->title,
+                        'description' => $submission->description,
+                        'points' => json_decode($submission->points ?? '[]', true),
+                        'submitted' => transform::yesno($submission->status == 1),
+                        'grade' => $submission->grade,
+                        'feedback' => $submission->feedback,
+                        'timemodified' => transform::datetime($submission->timemodified),
+                    ]
+                );
+                writer::with_context($context)->export_area_files(
+                    array_merge($subcontext, [get_string('submission', 'mod_gear')]),
+                    'mod_gear',
+                    'submission',
+                    $submission->id
+                );
+            }
+
             // Export session data.
             $sessions = $DB->get_records('gear_sessions', ['gearid' => $cm->instance, 'userid' => $user->id]);
             $sessiondata = [];
@@ -178,6 +218,8 @@ class provider implements
 
         $DB->delete_records('gear_tracking', ['gearid' => $cm->instance]);
         $DB->delete_records('gear_sessions', ['gearid' => $cm->instance]);
+        $DB->delete_records('gear_submissions', ['gearid' => $cm->instance]);
+        get_file_storage()->delete_area_files($context->id, 'mod_gear', 'submission');
     }
 
     /**
@@ -206,6 +248,7 @@ class provider implements
 
             $DB->delete_records('gear_tracking', ['gearid' => $cm->instance, 'userid' => $userid]);
             $DB->delete_records('gear_sessions', ['gearid' => $cm->instance, 'userid' => $userid]);
+            self::delete_submission($context, (int) $cm->instance, [$userid]);
         }
     }
 
@@ -243,6 +286,34 @@ class provider implements
                  WHERE cm.id = :instanceid";
 
         $userlist->add_from_sql('userid', $sql, $params);
+
+        $sql = "SELECT userid
+                  FROM {gear_submissions} gsub
+                  JOIN {gear} g ON g.id = gsub.gearid
+                  JOIN {course_modules} cm ON cm.instance = g.id
+                  JOIN {modules} m ON m.id = cm.module AND m.name = :modname
+                 WHERE cm.id = :instanceid";
+
+        $userlist->add_from_sql('userid', $sql, $params);
+    }
+
+    /**
+     * Delete the submissions of users in an activity, with their model files.
+     *
+     * @param \context $context Module context
+     * @param int $gearid GEAR activity
+     * @param int[] $userids Users
+     */
+    protected static function delete_submission(\context $context, int $gearid, array $userids): void {
+        global $DB;
+
+        [$insql, $inparams] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED);
+        $inparams['gearid'] = $gearid;
+        $fs = get_file_storage();
+        foreach ($DB->get_records_select('gear_submissions', "gearid = :gearid AND userid $insql", $inparams, '', 'id') as $s) {
+            $fs->delete_area_files($context->id, 'mod_gear', 'submission', $s->id);
+        }
+        $DB->delete_records_select('gear_submissions', "gearid = :gearid AND userid $insql", $inparams);
     }
 
     /**
@@ -275,5 +346,6 @@ class provider implements
 
         $DB->delete_records_select('gear_tracking', "gearid = :gearid AND userid $insql", $inparams);
         $DB->delete_records_select('gear_sessions', "gearid = :gearid AND userid $insql", $inparams);
+        self::delete_submission($context, (int) $cm->instance, $userids);
     }
 }

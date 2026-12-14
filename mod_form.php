@@ -109,6 +109,11 @@ class mod_gear_mod_form extends moodleform_mod {
         $mform->setType('scene_alt', PARAM_TEXT);
         $mform->addHelpButton('scene_alt', 'scenealt', 'gear');
 
+        // Optional mode: students submit their own 3D model.
+        $mform->addElement('advcheckbox', 'submissionmode', get_string('submissionmode', 'gear'));
+        $mform->setDefault('submissionmode', 0);
+        $mform->addHelpButton('submissionmode', 'submissionmode', 'gear');
+
         // Hotspots settings.
         $mform->addElement('header', 'hotspotsettings', get_string('hotspots', 'gear'));
         $mform->addElement('advcheckbox', 'enablehotspots', get_string('enablehotspots', 'gear'));

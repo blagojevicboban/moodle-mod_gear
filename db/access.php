@@ -50,6 +50,15 @@ $capabilities = [
         ],
     ],
 
+    // Ability to submit an own 3D model in an activity that asks for it.
+    'mod/gear:submit' => [
+        'captype' => 'write',
+        'contextlevel' => CONTEXT_MODULE,
+        'archetypes' => [
+            'student' => CAP_ALLOW,
+        ],
+    ],
+
     // Ability to manage GEAR content.
     'mod/gear:manage' => [
         'riskbitmask' => RISK_XSS,

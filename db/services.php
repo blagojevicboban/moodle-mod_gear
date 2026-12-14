@@ -102,6 +102,13 @@ $functions = [
         'ajax'          => true,
         'capabilities'  => 'mod/gear:manage',
     ],
+    'mod_gear_save_submission_points' => [
+        'classname'     => 'mod_gear\external\save_submission_points',
+        'description'   => 'Save the points a student marks on the submitted 3D model',
+        'type'          => 'write',
+        'ajax'          => true,
+        'capabilities'  => 'mod/gear:submit',
+    ],
     'mod_gear_save_scene_config' => [
         'classname'     => 'mod_gear\external\save_scene_config',
         'description'   => 'Save scene configuration (currently just camera settings)',

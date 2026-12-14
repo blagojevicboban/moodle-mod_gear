@@ -11,6 +11,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A guided tour step that opens a hotspot kept the id of the original hotspot after the activity was duplicated or restored, so it opened the wrong hotspot or none; the ids are now remapped.
 - The animation speed menu showed "1Â—" instead of "1×".
 
+## [4.7.0] - 2026-12-14
+
+### Added
+- **Student 3D submissions (optional mode):** the activity setting *Students submit their own 3D model* lets every student upload a `.glb` model (Blender, Tinkercad, FreeCAD, Fusion), give it a title and a description, click its surface to mark points and describe each one, then hand it in. Until it is graded the student can take it back and change it.
+- **Grading:** teachers get a list of the submissions (`submissions.php`) and open a model in the same viewer with its points to give a grade and a feedback; the grade goes to the gradebook. In this mode the grade comes from the submissions, not from quiz points.
+- New capability `mod/gear:submit` (students by default), table `gear_submissions`, file area `submission`, web service `mod_gear_save_submission_points`, AMD module `mod_gear/submission`.
+- Backup and restore carry the submissions with user data; the privacy provider exports and deletes them with the model file.
+- `mod_gear/embed` can draw marker spheres over the model (`setMarkers`, `focus`).
+
+### Known limits
+- Peer review (students looking at each other's models) is not part of this release.
+- Only `.glb` files are accepted; the model is displayed as it is, without the activity tools.
+
 ## [4.6.0] - 2026-12-14
 
 ### Added

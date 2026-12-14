@@ -80,8 +80,9 @@ const createLoader = (renderer) => {
  * Mount a viewer in a container.
  *
  * @param {HTMLElement} container Element that the canvas is added to (needs a height)
- * @param {Object} options url (required), clip, autorotate, background, onpick(name, mesh), onload()
- * @returns {Promise<Object>} Handle: parts(), highlight(name), clear(), play(clip), destroy(), pick(x, y)
+ * @param {Object} options url (required), clip, autorotate, background, onpick(name, mesh, hit), onload()
+ * @returns {Promise<Object>} Handle: parts(), highlight(name), clear(), play(clip), destroy(), pick(x, y),
+ *   setMarkers(points, selected), focus(position)
  */
 export const mount = async(container, options) => {
     const canvas = document.createElement('canvas');
@@ -214,6 +215,31 @@ export const mount = async(container, options) => {
         });
     };
 
+    // Small spheres drawn over the model, for the points that a student marks on a submitted model.
+    const markerGroup = new THREE.Group();
+    scene.add(markerGroup);
+    const setMarkers = (points, selected) => {
+        markerGroup.children.slice().forEach((child) => {
+            child.geometry.dispose();
+            child.material.dispose();
+            markerGroup.remove(child);
+        });
+        const radius = maxDim * 0.02;
+        points.forEach((point, i) => {
+            const marker = new THREE.Mesh(
+                new THREE.SphereGeometry(radius, 16, 12),
+                new THREE.MeshBasicMaterial({color: i === selected ? 0xfacc15 : 0x6366f1, depthTest: false})
+            );
+            marker.renderOrder = 999;
+            marker.position.set(...point.position);
+            markerGroup.add(marker);
+        });
+    };
+    const focus = (position) => {
+        controls.target.set(...position);
+        controls.update();
+    };
+
     let visible = true;
     let observer = null;
     if (window.IntersectionObserver) {
@@ -277,6 +303,8 @@ export const mount = async(container, options) => {
         clear,
         play,
         pick,
+        setMarkers,
+        focus,
         destroy,
     };
 };

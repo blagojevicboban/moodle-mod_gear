@@ -37,7 +37,7 @@ class backup_gear_activity_structure_step extends backup_activity_structure_step
         // Define the structure of the plugin tables.
         $gear = new backup_nested_element('gear', ['id'], [
             'course', 'name', 'intro', 'introformat', 'grade', 'scene_config',
-            'ar_enabled', 'vr_enabled', 'completionhotspots', 'completionpoints', 'timecreated', 'timemodified',
+            'ar_enabled', 'vr_enabled', 'completionhotspots', 'completionpoints', 'submissionmode', 'timecreated', 'timemodified',
         ]);
 
         $models = new backup_nested_element('gear_models');
@@ -57,6 +57,12 @@ class backup_gear_activity_structure_step extends backup_activity_structure_step
             'userid', 'action', 'data', 'duration', 'timecreated',
         ]);
 
+        $submissions = new backup_nested_element('gear_submissions');
+        $submission = new backup_nested_element('gear_submission', ['id'], [
+            'userid', 'title', 'description', 'filename', 'points', 'status', 'grade', 'feedback', 'grader',
+            'timecreated', 'timemodified', 'timegraded',
+        ]);
+
         // Build the tree.
         $gear->add_child($models);
         $models->add_child($model);
@@ -67,6 +73,9 @@ class backup_gear_activity_structure_step extends backup_activity_structure_step
         $gear->add_child($trackings);
         $trackings->add_child($tracking);
 
+        $gear->add_child($submissions);
+        $submissions->add_child($submission);
+
         // Sources.
         $gear->set_source_table('gear', ['id' => backup::VAR_ACTIVITYID]);
 
@@ -76,13 +85,17 @@ class backup_gear_activity_structure_step extends backup_activity_structure_step
         // Tracking data is user data, so only include if users are included in backup.
         if ($this->get_setting_value('userinfo')) {
             $tracking->set_source_table('gear_tracking', ['gearid' => backup::VAR_PARENTID]);
+            $submission->set_source_table('gear_submissions', ['gearid' => backup::VAR_PARENTID]);
         }
 
         // Annotations.
         $tracking->annotate_ids('user', 'userid');
+        $submission->annotate_ids('user', 'userid');
+        $submission->annotate_ids('user', 'grader');
         // Identify file areas.
         $gear->annotate_files('mod_gear', 'intro', null); // Intro files.
         $gear->annotate_files('mod_gear', 'model', null); // Model files (attached to module context, itemid 0).
+        $submission->annotate_files('mod_gear', 'submission', 'id'); // Models the students submitted.
         $gear->annotate_files('mod_gear', 'tour_audio', null); // Narration of the guided tour steps.
         $hotspot->annotate_files('mod_gear', 'hotspot_media', 'id'); // Hotspot audio/video files.
 

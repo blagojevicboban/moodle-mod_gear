@@ -41,6 +41,7 @@ class restore_gear_activity_structure_step extends restore_activity_structure_st
         $paths[] = new restore_path_element('gear_hotspot', '/activity/gear/gear_hotspots/gear_hotspot');
         if ($this->get_setting_value('userinfo')) {
             $paths[] = new restore_path_element('gear_tracking', '/activity/gear/gear_trackings/gear_tracking');
+            $paths[] = new restore_path_element('gear_submission', '/activity/gear/gear_submissions/gear_submission');
         }
 
         return $this->prepare_activity_structure($paths);
@@ -124,6 +125,29 @@ class restore_gear_activity_structure_step extends restore_activity_structure_st
     }
 
     /**
+     * Process the restoration of a student submission.
+     *
+     * @param array $data The data from the XML
+     */
+    protected function process_gear_submission($data) {
+        global $DB;
+
+        $data = (object)$data;
+        $oldid = $data->id;
+        $data->gearid = $this->get_new_parentid('gear');
+        $data->userid = $this->get_mappingid('user', $data->userid);
+        if (!$data->userid) {
+            return;
+        }
+        $data->grader = empty($data->grader) ? null : ($this->get_mappingid('user', $data->grader) ?: null);
+        $data->timecreated = $this->apply_date_offset($data->timecreated);
+        $data->timemodified = $this->apply_date_offset($data->timemodified);
+
+        $newid = $DB->insert_record('gear_submissions', $data);
+        $this->set_mapping('gear_submission', $oldid, $newid, true);
+    }
+
+    /**
      * After execution actions.
      */
     protected function after_execute() {
@@ -155,6 +179,7 @@ class restore_gear_activity_structure_step extends restore_activity_structure_st
         $this->add_related_files('mod_gear', 'intro', null);
         $this->add_related_files('mod_gear', 'model', null);
         $this->add_related_files('mod_gear', 'tour_audio', null);
+        $this->add_related_files('mod_gear', 'submission', 'gear_submission');
         $this->add_related_files('mod_gear', 'hotspot_media', 'gear_hotspot');
 
         // Update media URLs if hotspot_media files exist for restored hotspots.

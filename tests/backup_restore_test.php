@@ -155,7 +155,7 @@ final class backup_restore_test extends \advanced_testcase {
         /** @var \mod_gear_generator $generator */
         $generator = $this->getDataGenerator()->get_plugin_generator('mod_gear');
 
-        $sceneconfig = ['explode' => ['factor' => 1.5], 'tour' => [['title' => 'Step one', 'hotspot' => 1]], 'lights' => 'studio'];
+        $sceneconfig = ['explode' => ['factor' => 1.5], 'tour' => [['title' => 'Step one', 'hotspot' => 0]], 'lights' => 'studio'];
         $gear = $generator->create_instance([
             'course' => $course->id,
             'name' => 'Config GEAR',
@@ -163,7 +163,7 @@ final class backup_restore_test extends \advanced_testcase {
         // The scene config is built from the form fields on create, so store the one under test directly.
         $DB->set_field('gear', 'scene_config', json_encode($sceneconfig), ['id' => $gear->id]);
         $model = $generator->create_model(['gearid' => $gear->id, 'name' => 'gearbox.glb']);
-        $generator->create_hotspot([
+        $quiz = $generator->create_hotspot([
             'gearid' => $gear->id,
             'modelid' => $model->id,
             'type' => 'quiz',
@@ -178,19 +178,91 @@ final class backup_restore_test extends \advanced_testcase {
             ]),
         ]);
 
+        $sceneconfig['tour'][0]['hotspot'] = (int) $quiz->id;
+        $DB->set_field('gear', 'scene_config', json_encode($sceneconfig), ['id' => $gear->id]);
+
         $cm = get_coursemodule_from_id('gear', $gear->cmid, 0, false, MUST_EXIST);
         $newcm = $this->duplicate_cm($course, $cm);
         $this->assertNotEmpty($newcm);
 
         $newgear = $DB->get_record('gear', ['id' => $newcm->instance], '*', MUST_EXIST);
-        $this->assertEquals($sceneconfig, json_decode($newgear->scene_config, true));
-
         $newhotspots = array_values($DB->get_records('gear_hotspots', ['gearid' => $newcm->instance]));
         $this->assertCount(1, $newhotspots);
+        // The tour step opens the restored hotspot, not the one of the original activity.
+        $sceneconfig['tour'][0]['hotspot'] = (int) $newhotspots[0]->id;
+        $this->assertEquals($sceneconfig, json_decode($newgear->scene_config, true));
         $cfg = json_decode($newhotspots[0]->config, true);
         $this->assertSame(3, $cfg['maxAttempts']);
         $this->assertSame('Spin', $cfg['animClip']);
         $this->assertEquals(1.25, $cfg['animTime']);
+    }
+
+    /**
+     * A course backup with user data carries the student submissions, their grade and the model file.
+     */
+    public function test_course_restore_with_users_keeps_submissions(): void {
+        global $CFG, $DB, $USER;
+        require_once($CFG->dirroot . '/backup/util/includes/backup_includes.php');
+        require_once($CFG->dirroot . '/backup/util/includes/restore_includes.php');
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $CFG->backup_file_logger_level = \backup::LOG_NONE;
+
+        $course = $this->getDataGenerator()->create_course();
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        /** @var \mod_gear_generator $generator */
+        $generator = $this->getDataGenerator()->get_plugin_generator('mod_gear');
+        $gear = $generator->create_instance(['course' => $course->id, 'submissionmode' => 1]);
+        $context = \context_module::instance($gear->cmid);
+        $submission = \mod_gear\local\submission::get_or_create((int) $gear->id, (int) $student->id);
+        get_file_storage()->create_file_from_string([
+            'contextid' => $context->id, 'component' => 'mod_gear', 'filearea' => 'submission',
+            'itemid' => $submission->id, 'filepath' => '/', 'filename' => 'model.glb',
+        ], 'glTF');
+        $DB->update_record('gear_submissions', (object) [
+            'id' => $submission->id, 'filename' => 'model.glb', 'title' => 'Ana', 'grade' => 70, 'status' => 1,
+            'points' => json_encode([['title' => 'P', 'text' => 't', 'position' => [1, 2, 3]]]),
+        ]);
+
+        $bc = new \backup_controller(
+            \backup::TYPE_1COURSE,
+            $course->id,
+            \backup::FORMAT_MOODLE,
+            \backup::INTERACTIVE_NO,
+            \backup::MODE_GENERAL,
+            $USER->id
+        );
+        $bc->get_plan()->get_setting('users')->set_value(true);
+        $backupid = $bc->get_backupid();
+        $bc->execute_plan();
+        $results = $bc->get_results();
+        $file = $results['backup_destination'];
+        $bc->destroy();
+        $packer = get_file_packer('application/vnd.moodle.backup');
+        $file->extract_to_pathname($packer, $CFG->tempdir . '/backup/' . $backupid . '/');
+
+        $newcourse = $this->getDataGenerator()->create_course();
+        $rc = new \restore_controller(
+            $backupid,
+            $newcourse->id,
+            \backup::INTERACTIVE_NO,
+            \backup::MODE_GENERAL,
+            $USER->id,
+            \backup::TARGET_NEW_COURSE
+        );
+        $rc->get_plan()->get_setting('users')->set_value(true);
+        $rc->execute_precheck();
+        $rc->execute_plan();
+        $rc->destroy();
+
+        $newgear = $DB->get_record('gear', ['course' => $newcourse->id], '*', MUST_EXIST);
+        $this->assertEquals(1, $newgear->submissionmode);
+        $restored = $DB->get_record('gear_submissions', ['gearid' => $newgear->id], '*', MUST_EXIST);
+        $this->assertEquals($student->id, $restored->userid);
+        $this->assertEquals(70, $restored->grade);
+        $newcontext = \context_module::instance(get_coursemodule_from_instance('gear', $newgear->id)->id);
+        $fs = get_file_storage();
+        $this->assertTrue($fs->file_exists($newcontext->id, 'mod_gear', 'submission', $restored->id, '/', 'model.glb'));
     }
 
     /**

@@ -212,6 +212,10 @@ function gear_sync_model_records(int $gearid, int $contextid): void {
 function gear_get_user_grades($gear, $userid = 0) {
     global $DB;
 
+    if (!empty($gear->submissionmode)) {
+        return \mod_gear\local\submission::get_grades($gear, (int) $userid);
+    }
+
     $params = ['gearid' => $gear->id];
     $sql = "SELECT t.id, u.id AS userid, t.data
               FROM {user} u
@@ -405,7 +409,9 @@ function gear_delete_instance(int $id): bool {
         $fs->delete_area_files($context->id, 'mod_gear', 'model');
         $fs->delete_area_files($context->id, 'mod_gear', 'hotspot_media');
         $fs->delete_area_files($context->id, 'mod_gear', 'tour_audio');
+        $fs->delete_area_files($context->id, 'mod_gear', 'submission');
     }
+    $DB->delete_records('gear_submissions', ['gearid' => $id]);
     $DB->delete_records('gear_sessions', ['gearid' => $id]);
     $DB->delete_records('gear_models', ['gearid' => $id]);
     $DB->delete_records('gear_hotspots', ['gearid' => $id]);
@@ -439,6 +445,8 @@ function gear_pluginfile(
     bool $forcedownload,
     array $options = []
 ): bool {
+    global $DB, $USER;
+
     if ($context->contextlevel != CONTEXT_MODULE) {
         return false;
     }
@@ -446,11 +454,18 @@ function gear_pluginfile(
     require_login($course, true, $cm);
     require_capability('mod/gear:view', $context);
 
-    if (!in_array($filearea, ['model', 'hotspot_media', 'tour_audio'], true)) {
+    if (!in_array($filearea, ['model', 'hotspot_media', 'tour_audio', 'submission'], true)) {
         return false;
     }
 
     $itemid = (int) array_shift($args);
+    if ($filearea === 'submission') {
+        // A submitted model is seen by its owner and by the people who grade.
+        $owner = (int) $DB->get_field('gear_submissions', 'userid', ['id' => $itemid, 'gearid' => $cm->instance]);
+        if (!$owner || ($owner !== (int) $USER->id && !has_capability('mod/gear:manage', $context))) {
+            return false;
+        }
+    }
     $filename = array_pop($args);
     $filepath = $args ? '/' . implode('/', $args) . '/' : '/';
 
