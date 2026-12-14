@@ -90,7 +90,7 @@ export const init = async(options) => {
     await render();
 
     list.addEventListener('input', (event) => {
-        const item = event.target.closest('li');
+        const item = event.target.closest('.gear-submission-point');
         if (!item || !options.editable) {
             return;
         }
@@ -100,7 +100,7 @@ export const init = async(options) => {
     });
     list.addEventListener('click', async(event) => {
         const button = event.target.closest('button');
-        const item = event.target.closest('li');
+        const item = event.target.closest('.gear-submission-point');
         if (!button || !item) {
             return;
         }

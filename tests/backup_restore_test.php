@@ -280,7 +280,12 @@ final class backup_restore_test extends \advanced_testcase {
         $model = $generator->create_model(['gearid' => $gear->id, 'name' => 'gearbox.glb']);
         // A spare hotspot first, so that the old and the new ids of the tour hotspot differ.
         $generator->create_hotspot(['gearid' => $gear->id, 'modelid' => $model->id, 'type' => 'info', 'title' => 'First']);
-        $second = $generator->create_hotspot(['gearid' => $gear->id, 'modelid' => $model->id, 'type' => 'info', 'title' => 'Second']);
+        $second = $generator->create_hotspot([
+            'gearid' => $gear->id,
+            'modelid' => $model->id,
+            'type' => 'info',
+            'title' => 'Second',
+        ]);
         $sceneconfig = ['tour' => [
             ['title' => 'Overview', 'hotspot' => 0],
             ['title' => 'Second part', 'hotspot' => (int) $second->id],
