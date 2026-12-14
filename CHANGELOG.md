@@ -5,6 +5,11 @@ All notable changes to mod_gear will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.10.0] - 2026-12-14
+
+### Added
+- The scene ZIP package (export and import of a whole activity) now carries the narration of the guided tour steps in a `tour_audio/` folder. After an import the steps play their narration in the new activity, and the old narration of that activity is replaced. Packages from earlier versions still import (they just have no narration). Package format version 2.1.
+
 ## [4.9.0] - 2026-12-14
 
 ### Added

@@ -20,8 +20,8 @@ use context_module;
 use stdClass;
 
 /**
- * Portable scene package: a ZIP file with the scene JSON, the model files and the hotspot media, so that a whole
- * activity can be moved between courses and sites.
+ * Portable scene package: a ZIP file with the scene JSON, the model files, the hotspot media and the tour narration,
+ * so that a whole activity can be moved between courses and sites.
  *
  * @package    mod_gear
  * @copyright  2026 Boban Blagojevic
@@ -88,7 +88,12 @@ class scene_package {
             $index++;
         }
 
-        $data['gear_export_version'] = '2.0';
+        // Narration of the guided tour steps: the step names its file in scene_config, the file name is random and stays valid.
+        foreach ($fs->get_area_files($context->id, 'mod_gear', 'tour_audio', 0, 'filename', false) as $file) {
+            $archive['tour_audio/' . $file->get_filename()] = $file;
+        }
+
+        $data['gear_export_version'] = '2.1';
         $archive[self::SCENE_FILE] = [json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)];
 
         $path = make_request_directory() . '/scene.zip';
@@ -129,7 +134,8 @@ class scene_package {
             $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
             $ismodel = str_starts_with($name, 'models/') && in_array($ext, self::MODEL_EXTENSIONS, true);
             $ismedia = preg_match('#^media/\d+/[^/]+$#', $name) && in_array($ext, self::MEDIA_EXTENSIONS, true);
-            if (!$ismodel && !$ismedia) {
+            $istour = preg_match('#^tour_audio/[^/]+$#', $name) && in_array($ext, self::MEDIA_EXTENSIONS, true);
+            if (!$ismodel && !$ismedia && !$istour) {
                 return 'error:packagefile';
             }
         }
@@ -197,6 +203,21 @@ class scene_package {
                 $record->position = is_string($model['position'] ?? null) ? $model['position'] : $record->position;
                 $record->rotation = is_string($model['rotation'] ?? null) ? $model['rotation'] : $record->rotation;
                 $DB->update_record('gear_models', $record);
+            }
+        }
+
+        // Tour narration: replace the files; the steps in the imported scene_config name them.
+        $fs->delete_area_files($context->id, 'mod_gear', 'tour_audio');
+        foreach (glob($dir . '/tour_audio/*') ?: [] as $path) {
+            if (is_file($path)) {
+                $fs->create_file_from_pathname([
+                    'contextid' => $context->id,
+                    'component' => 'mod_gear',
+                    'filearea' => 'tour_audio',
+                    'itemid' => 0,
+                    'filepath' => '/',
+                    'filename' => clean_param(basename($path), PARAM_FILE),
+                ], $path);
             }
         }
 

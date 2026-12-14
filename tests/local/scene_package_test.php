@@ -101,4 +101,48 @@ final class scene_package_test extends \advanced_testcase {
             scene_package::SCENE_FILE => $scene, 'models/cube.glb' => [str_repeat('x', 2000)],
         ]), 1000));
     }
+
+    /**
+     * The narration of the guided tour steps travels with the package and replaces the old one.
+     */
+    public function test_tour_narration_round_trip(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        /** @var \mod_gear_generator $generator */
+        $generator = $this->getDataGenerator()->get_plugin_generator('mod_gear');
+        $source = $generator->create_instance(['course' => $course->id]);
+        $target = $generator->create_instance(['course' => $course->id]);
+        $sourcecontext = \context_module::instance($source->cmid);
+        $targetcontext = \context_module::instance($target->cmid);
+        $fs = get_file_storage();
+        $make = function (\context $context, string $name, string $bytes) use ($fs): void {
+            $fs->create_file_from_string([
+                'contextid' => $context->id, 'component' => 'mod_gear', 'filearea' => 'tour_audio', 'itemid' => 0,
+                'filepath' => '/', 'filename' => $name,
+            ], $bytes);
+        };
+        $make($sourcecontext, 'step-aaa.webm', 'narration');
+        $make($targetcontext, 'step-old.mp3', 'old');
+        global $DB;
+        $DB->set_field('gear', 'scene_config', json_encode(['tour' => [['title' => 'One', 'audio' => 'step-aaa.webm']]]), [
+            'id' => $source->id,
+        ]);
+
+        $zip = scene_package::export($DB->get_record('gear', ['id' => $source->id]), $sourcecontext);
+        $this->assertNull(scene_package::validate($zip, 10 * 1024 * 1024));
+        scene_package::import($DB->get_record('gear', ['id' => $target->id]), $targetcontext, $zip);
+
+        $this->assertTrue($fs->file_exists($targetcontext->id, 'mod_gear', 'tour_audio', 0, '/', 'step-aaa.webm'));
+        $this->assertFalse($fs->file_exists($targetcontext->id, 'mod_gear', 'tour_audio', 0, '/', 'step-old.mp3'));
+        $config = json_decode($DB->get_field('gear', 'scene_config', ['id' => $target->id]), true);
+        $this->assertSame('step-aaa.webm', $config['tour'][0]['audio']);
+
+        // Foreign file types in the narration folder are refused.
+        $bad = make_request_directory() . '/b.zip';
+        get_file_packer('application/zip')->archive_to_pathname([
+            scene_package::SCENE_FILE => [json_encode(['hotspots' => []])], 'tour_audio/x.php' => ['<?php'],
+        ], $bad);
+        $this->assertSame('error:packagefile', scene_package::validate($bad, 0));
+    }
 }
