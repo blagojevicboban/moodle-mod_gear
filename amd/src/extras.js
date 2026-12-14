@@ -174,7 +174,7 @@ export default class SceneExtras {
             this.playButton.setAttribute('aria-label', s.playanimation);
             this.playButton.addEventListener('click', () => this.setPlaying(!this.playing));
             row.appendChild(this.playButton);
-            this.speedSelect = this.select(row, s.animationspeed, SPEEDS.map((v) => [String(v), v + 'Ã—']));
+            this.speedSelect = this.select(row, s.animationspeed, SPEEDS.map((v) => [String(v), v + '\u00d7']));
             this.speedSelect.value = '1';
             this.clipSelect.addEventListener('change', () => this.selectClip(this.clipSelect.value));
             this.speedSelect.addEventListener('change', () => {

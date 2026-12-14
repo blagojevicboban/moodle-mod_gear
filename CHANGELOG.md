@@ -5,6 +5,12 @@ All notable changes to mod_gear will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- A guided tour step that opens a hotspot kept the id of the original hotspot after the activity was duplicated or restored, so it opened the wrong hotspot or none; the ids are now remapped.
+- The animation speed menu showed "1Â—" instead of "1×".
+
 ## [4.6.0] - 2026-12-14
 
 ### Added

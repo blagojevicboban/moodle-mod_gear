@@ -192,4 +192,37 @@ final class backup_restore_test extends \advanced_testcase {
         $this->assertSame('Spin', $cfg['animClip']);
         $this->assertEquals(1.25, $cfg['animTime']);
     }
+
+    /**
+     * Test that a guided tour step still opens its own hotspot after the activity is duplicated.
+     */
+    public function test_duplicate_activity_remaps_tour_hotspots(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $course = $this->getDataGenerator()->create_course();
+        /** @var \mod_gear_generator $generator */
+        $generator = $this->getDataGenerator()->get_plugin_generator('mod_gear');
+        $gear = $generator->create_instance(['course' => $course->id, 'name' => 'Tour GEAR']);
+        $model = $generator->create_model(['gearid' => $gear->id, 'name' => 'gearbox.glb']);
+        // A spare hotspot first, so that the old and the new ids of the tour hotspot differ.
+        $generator->create_hotspot(['gearid' => $gear->id, 'modelid' => $model->id, 'type' => 'info', 'title' => 'First']);
+        $second = $generator->create_hotspot(['gearid' => $gear->id, 'modelid' => $model->id, 'type' => 'info', 'title' => 'Second']);
+        $sceneconfig = ['tour' => [
+            ['title' => 'Overview', 'hotspot' => 0],
+            ['title' => 'Second part', 'hotspot' => (int) $second->id],
+        ]];
+        $DB->set_field('gear', 'scene_config', json_encode($sceneconfig), ['id' => $gear->id]);
+
+        $cm = get_coursemodule_from_id('gear', $gear->cmid, 0, false, MUST_EXIST);
+        $newcm = $this->duplicate_cm($course, $cm);
+        $this->assertNotEmpty($newcm);
+
+        $newsecond = $DB->get_record('gear_hotspots', ['gearid' => $newcm->instance, 'title' => 'Second'], '*', MUST_EXIST);
+        $this->assertNotEquals($second->id, $newsecond->id);
+        $newconfig = json_decode($DB->get_field('gear', 'scene_config', ['id' => $newcm->instance]), true);
+        $this->assertSame(0, $newconfig['tour'][0]['hotspot']);
+        $this->assertSame((int) $newsecond->id, $newconfig['tour'][1]['hotspot']);
+    }
 }

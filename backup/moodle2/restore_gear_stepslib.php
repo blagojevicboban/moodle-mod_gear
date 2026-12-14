@@ -140,6 +140,17 @@ class restore_gear_activity_structure_step extends restore_activity_structure_st
             }
         }
 
+        // A step of the guided tour can open a hotspot (scene_config tour, key hotspot): point it at the restored hotspot.
+        $sceneconfig = json_decode((string) $DB->get_field('gear', 'scene_config', ['id' => $gearid]), true);
+        if (is_array($sceneconfig) && !empty($sceneconfig['tour']) && is_array($sceneconfig['tour'])) {
+            foreach ($sceneconfig['tour'] as $i => $step) {
+                if (is_array($step) && !empty($step['hotspot'])) {
+                    $sceneconfig['tour'][$i]['hotspot'] = (int) $this->get_mappingid('gear_hotspot', $step['hotspot']);
+                }
+            }
+            $DB->set_field('gear', 'scene_config', json_encode($sceneconfig), ['id' => $gearid]);
+        }
+
         // Add related files.
         $this->add_related_files('mod_gear', 'intro', null);
         $this->add_related_files('mod_gear', 'model', null);
