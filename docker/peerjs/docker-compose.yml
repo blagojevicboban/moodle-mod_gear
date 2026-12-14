@@ -1,0 +1,18 @@
+# Self-hosted PeerJS signalling server for the GEAR collaborative mode.
+# Only ids and connection offers pass through it; models, chat and voice go browser to browser.
+#
+#   docker compose up -d
+#
+# Put it behind HTTPS (see README.md), then enter the public URL, for example
+# https://peer.example.org/gear, in Site administration > Plugins > Activities > GEAR > PeerJS server URL
+# and press "Test connection".
+services:
+  peerjs:
+    image: peerjs/peerjs-server:latest
+    restart: unless-stopped
+    command: ["--port", "9000", "--path", "/gear", "--proxied", "true", "--allow_discovery", "false"]
+    ports:
+      - "127.0.0.1:9000:9000"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true

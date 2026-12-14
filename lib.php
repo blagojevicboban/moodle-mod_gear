@@ -914,6 +914,37 @@ function gear_get_peer_server(): ?array {
 }
 
 /**
+ * Check that a PeerJS signalling server answers. A PeerJS server returns a small JSON description at its root.
+ *
+ * @param string $url Server URL as saved in the setting, empty for the public PeerJS cloud
+ * @return array [bool ok, string language string key, mixed string parameter]
+ */
+function gear_check_peer_server(string $url): array {
+    $url = trim($url);
+    if ($url === '') {
+        return [true, 'peertest_public', null];
+    }
+    $parts = parse_url($url);
+    if (!$parts || empty($parts['host']) || !in_array($parts['scheme'] ?? '', ['http', 'https'], true)) {
+        return [false, 'peertest_badurl', null];
+    }
+    $curl = new \curl();
+    $body = $curl->get(rtrim($url, '/') . '/', [], ['CURLOPT_TIMEOUT' => 8, 'CURLOPT_CONNECTTIMEOUT' => 5]);
+    $info = $curl->get_info();
+    if ($curl->get_errno() || empty($info['http_code'])) {
+        return [false, 'peertest_unreachable', s($curl->error ?: 'no answer')];
+    }
+    if ((int) $info['http_code'] !== 200) {
+        return [false, 'peertest_httpcode', (int) $info['http_code']];
+    }
+    $data = json_decode((string) $body, true);
+    if (!is_array($data) || stripos((string) ($data['name'] ?? ''), 'peer') === false) {
+        return [false, 'peertest_notpeer', null];
+    }
+    return [true, 'peertest_ok', s((string) $data['name'])];
+}
+
+/**
  * Whether the AI assistant can be used: it is switched on in the plugin settings and the site has an enabled
  * core AI provider that supports text generation.
  *

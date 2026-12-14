@@ -5,6 +5,12 @@ All notable changes to mod_gear will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.8.0] - 2026-12-14
+
+### Added
+- **Self-hosted PeerJS server:** `docker/peerjs/` has a Docker Compose file and a short guide (nginx, HTTPS, WebSocket) for schools that do not want to use the public PeerJS cloud.
+- **Connection test:** a *Test connection* button under *PeerJS server URL* in the plugin settings opens `peer_test.php` (administrators only), which asks the server for its description and reports an invalid URL, an unreachable server, a wrong HTTP code or an address that is not a PeerJS server.
+
 ## [4.7.0] - 2026-12-14
 
 ### Added

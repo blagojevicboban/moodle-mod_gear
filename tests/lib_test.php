@@ -30,6 +30,7 @@ namespace mod_gear;
  * @covers     ::gear_reset_userdata
  * @covers     ::gear_quiz_answer_is_correct
  * @covers     ::gear_filter_hotspot_config
+ * @covers     ::gear_check_peer_server
  */
 final class lib_test extends \advanced_testcase {
     /**
@@ -223,5 +224,20 @@ final class lib_test extends \advanced_testcase {
 
         // Calling again when a model already exists is a no-op.
         $this->assertFalse(gear_load_sample_scene($gear, $context));
+    }
+
+    /**
+     * The PeerJS connection test accepts the public cloud and rejects bad URLs without any network call.
+     */
+    public function test_check_peer_server_without_network(): void {
+        [$ok, $key] = gear_check_peer_server('');
+        $this->assertTrue($ok);
+        $this->assertSame('peertest_public', $key);
+        foreach (['not a url', 'ftp://peer.example.org/gear', 'https://'] as $bad) {
+            [$ok, $key] = gear_check_peer_server($bad);
+            $this->assertFalse($ok);
+            $this->assertSame('peertest_badurl', $key);
+        }
+        $this->assertTrue(get_string_manager()->string_exists('peertest_ok', 'mod_gear'));
     }
 }

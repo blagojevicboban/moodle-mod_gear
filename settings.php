@@ -47,6 +47,16 @@ if ($ADMIN->fulltree) {
         PARAM_URL
     ));
 
+    $settings->add(new admin_setting_description(
+        'mod_gear/peerjs_test',
+        '',
+        html_writer::link(
+            new moodle_url('/mod/gear/peer_test.php'),
+            get_string('peertestlink', 'mod_gear'),
+            ['class' => 'btn btn-secondary']
+        )
+    ));
+
     // AI Settings Section.
     $settings->add(new admin_setting_heading(
         'mod_gear/ai_settings',
