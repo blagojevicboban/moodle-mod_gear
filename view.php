@@ -165,6 +165,8 @@ if (!empty($gear->submissionmode)) {
         'submissionurl' => (new moodle_url('/mod/gear/submission.php', ['id' => $cm->id]))->out(false),
         'submissionsurl' => (new moodle_url('/mod/gear/submissions.php', ['id' => $cm->id]))->out(false),
         'count' => $canmanage ? $DB->count_records('gear_submissions', ['gearid' => $gear->id]) : 0,
+        'haspeer' => \mod_gear\local\peer_review::enabled($gear) && has_capability('mod/gear:submit', $context),
+        'peerurl' => (new moodle_url('/mod/gear/peerreview.php', ['id' => $cm->id]))->out(false),
     ]);
 }
 echo $OUTPUT->render_from_template('mod_gear/view', $templatedata);

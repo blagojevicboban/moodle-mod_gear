@@ -75,6 +75,8 @@ Open **Analytics Reports** in the activity. Below the totals, *Student progress*
 
 Tick *Students submit their own 3D model* in the activity settings. Students then see *My 3D model*: they fill in a title and description, upload one `.glb` file, click the model to mark points and describe each of them, save the points and hand the model in. You see *Submissions* with the list of students; open one to look at the model, read the points, give a grade and a feedback. The grade goes to the gradebook. A student can take a model back to edit it until you grade it.
 
+Peer review: in the same settings choose *Reviews each student writes* (1 to 5). Each student who handed in gets that many classmates' models, the least reviewed first, never their own. They give a rating and a comment; authors see the reviews without names, you see the names and a *Reviews written / received* column. Reviews do not change the grade.
+
 ## Animations, variants and tour
 
 - If the model has animations, a panel appears at the bottom left of the viewer: choose a clip, play/pause it and change the speed. Models with material variants also get a *Material variant* selector. Pick what students should see first and press **Save as default**.

@@ -173,6 +173,24 @@ if ($record->grade !== null && !$grading) {
         ($record->feedback ? ' ' . s($record->feedback) : ''), \core\output\notification::NOTIFY_SUCCESS);
 }
 
+if (\mod_gear\local\peer_review::enabled($gear) && ($locked || $grading)) {
+    $received = \mod_gear\local\peer_review::get_received((int) $record->id, $grading);
+    echo html_writer::tag('h3', get_string('peerreceived', 'mod_gear'), ['class' => 'h5 mt-3']);
+    if (!$received) {
+        echo html_writer::tag('p', get_string('peernonereceived', 'mod_gear'), ['class' => 'text-muted']);
+    }
+    $n = 0;
+    foreach ($received as $r) {
+        $n++;
+        $who = $grading ? fullname($r) : get_string('peerreviewernumber', 'mod_gear', $n);
+        echo html_writer::div(
+            html_writer::tag('strong', s($who)) . ' ' . get_string('peerratingshort', 'mod_gear', (int) $r->rating) .
+            html_writer::div(s((string) $r->comment), 'mt-1'),
+            'border rounded p-2 mb-2'
+        );
+    }
+}
+
 echo $OUTPUT->render_from_template('mod_gear/submission_viewer', [
     'gearid' => (int) $gear->id,
     'editable' => !$grading && !$locked,

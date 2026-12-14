@@ -411,6 +411,7 @@ function gear_delete_instance(int $id): bool {
         $fs->delete_area_files($context->id, 'mod_gear', 'tour_audio');
         $fs->delete_area_files($context->id, 'mod_gear', 'submission');
     }
+    $DB->delete_records('gear_peerreviews', ['gearid' => $id]);
     $DB->delete_records('gear_submissions', ['gearid' => $id]);
     $DB->delete_records('gear_sessions', ['gearid' => $id]);
     $DB->delete_records('gear_models', ['gearid' => $id]);
@@ -462,7 +463,8 @@ function gear_pluginfile(
     if ($filearea === 'submission') {
         // A submitted model is seen by its owner and by the people who grade.
         $owner = (int) $DB->get_field('gear_submissions', 'userid', ['id' => $itemid, 'gearid' => $cm->instance]);
-        if (!$owner || ($owner !== (int) $USER->id && !has_capability('mod/gear:manage', $context))) {
+        $isreviewer = $owner && \mod_gear\local\peer_review::is_reviewer($itemid, (int) $USER->id);
+        if (!$owner || ($owner !== (int) $USER->id && !$isreviewer && !has_capability('mod/gear:manage', $context))) {
             return false;
         }
     }

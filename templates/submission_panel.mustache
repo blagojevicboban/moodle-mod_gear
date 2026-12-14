@@ -28,7 +28,9 @@
         "canmanage": true,
         "submissionurl": "https://example.com/mod/gear/submission.php?id=5",
         "submissionsurl": "https://example.com/mod/gear/submissions.php?id=5",
-        "count": 3
+        "count": 3,
+        "haspeer": true,
+        "peerurl": "https://example.com/mod/gear/peerreview.php?id=5"
     }
 }}
 <div class="gear-submission-panel alert alert-info d-flex flex-wrap align-items-center">
@@ -36,6 +38,9 @@
     {{#cansubmit}}
     <a class="btn btn-primary mr-2" href="{{submissionurl}}">{{#str}}submissionmine, mod_gear{{/str}}</a>
     {{/cansubmit}}
+    {{#haspeer}}
+    <a class="btn btn-secondary mr-2" href="{{peerurl}}">{{#str}}peerreviewlink, mod_gear{{/str}}</a>
+    {{/haspeer}}
     {{#canmanage}}
     <a class="btn btn-secondary" href="{{submissionsurl}}">{{#str}}submissions, mod_gear{{/str}} ({{count}})</a>
     {{/canmanage}}

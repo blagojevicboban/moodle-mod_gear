@@ -54,6 +54,10 @@ When your teacher turns on model submissions, the activity shows *My 3D model*.
 3. Save the points, then press *Hand in for grading*.
 4. Until your teacher grades it you can take the model back and change it. A graded model is locked, and you see the grade and the feedback in the activity.
 
+### Reviewing classmates' models
+
+If your teacher asked for peer review, hand in your own model first. Then *Review classmates' models* shows the models you got. Open one, turn it, read the points the author marked, give a rating from 1 to 5 and write what is good and what could be better. Be specific and kind. The author sees your review as *Classmate 1* without your name. You see the reviews of your own model under it once classmates wrote them.
+
 ## Tips
 
 - If the scene stays black, check that your browser supports WebGL and that hardware acceleration is on.

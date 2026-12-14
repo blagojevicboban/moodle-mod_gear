@@ -42,6 +42,7 @@ class restore_gear_activity_structure_step extends restore_activity_structure_st
         if ($this->get_setting_value('userinfo')) {
             $paths[] = new restore_path_element('gear_tracking', '/activity/gear/gear_trackings/gear_tracking');
             $paths[] = new restore_path_element('gear_submission', '/activity/gear/gear_submissions/gear_submission');
+            $paths[] = new restore_path_element('gear_peerreview', '/activity/gear/gear_peerreviews/gear_peerreview');
         }
 
         return $this->prepare_activity_structure($paths);
@@ -145,6 +146,27 @@ class restore_gear_activity_structure_step extends restore_activity_structure_st
 
         $newid = $DB->insert_record('gear_submissions', $data);
         $this->set_mapping('gear_submission', $oldid, $newid, true);
+    }
+
+    /**
+     * Process the restoration of a peer review.
+     *
+     * @param array $data The data from the XML
+     */
+    protected function process_gear_peerreview($data) {
+        global $DB;
+
+        $data = (object)$data;
+        $data->gearid = $this->get_new_parentid('gear');
+        $data->submissionid = $this->get_mappingid('gear_submission', $data->submissionid);
+        $data->reviewerid = $this->get_mappingid('user', $data->reviewerid);
+        if (!$data->submissionid || !$data->reviewerid) {
+            return;
+        }
+        $data->timecreated = $this->apply_date_offset($data->timecreated);
+        $data->timemodified = $this->apply_date_offset($data->timemodified);
+
+        $DB->insert_record('gear_peerreviews', $data);
     }
 
     /**

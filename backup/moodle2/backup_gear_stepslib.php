@@ -37,7 +37,8 @@ class backup_gear_activity_structure_step extends backup_activity_structure_step
         // Define the structure of the plugin tables.
         $gear = new backup_nested_element('gear', ['id'], [
             'course', 'name', 'intro', 'introformat', 'grade', 'scene_config',
-            'ar_enabled', 'vr_enabled', 'completionhotspots', 'completionpoints', 'submissionmode', 'timecreated', 'timemodified',
+            'ar_enabled', 'vr_enabled', 'completionhotspots', 'completionpoints', 'submissionmode', 'peerreviews',
+            'timecreated', 'timemodified',
         ]);
 
         $models = new backup_nested_element('gear_models');
@@ -63,6 +64,11 @@ class backup_gear_activity_structure_step extends backup_activity_structure_step
             'timecreated', 'timemodified', 'timegraded',
         ]);
 
+        $peerreviews = new backup_nested_element('gear_peerreviews');
+        $peerreview = new backup_nested_element('gear_peerreview', ['id'], [
+            'submissionid', 'reviewerid', 'rating', 'comment', 'status', 'timecreated', 'timemodified',
+        ]);
+
         // Build the tree.
         $gear->add_child($models);
         $models->add_child($model);
@@ -76,6 +82,9 @@ class backup_gear_activity_structure_step extends backup_activity_structure_step
         $gear->add_child($submissions);
         $submissions->add_child($submission);
 
+        $gear->add_child($peerreviews);
+        $peerreviews->add_child($peerreview);
+
         // Sources.
         $gear->set_source_table('gear', ['id' => backup::VAR_ACTIVITYID]);
 
@@ -86,12 +95,14 @@ class backup_gear_activity_structure_step extends backup_activity_structure_step
         if ($this->get_setting_value('userinfo')) {
             $tracking->set_source_table('gear_tracking', ['gearid' => backup::VAR_PARENTID]);
             $submission->set_source_table('gear_submissions', ['gearid' => backup::VAR_PARENTID]);
+            $peerreview->set_source_table('gear_peerreviews', ['gearid' => backup::VAR_PARENTID]);
         }
 
         // Annotations.
         $tracking->annotate_ids('user', 'userid');
         $submission->annotate_ids('user', 'userid');
         $submission->annotate_ids('user', 'grader');
+        $peerreview->annotate_ids('user', 'reviewerid');
         // Identify file areas.
         $gear->annotate_files('mod_gear', 'intro', null); // Intro files.
         $gear->annotate_files('mod_gear', 'model', null); // Model files (attached to module context, itemid 0).

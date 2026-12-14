@@ -43,7 +43,10 @@ $PAGE->set_heading(format_string($course->fullname));
 
 $userfields = \core_user\fields::for_name()->get_sql('u', false, '', '', false)->selects;
 $records = $DB->get_records_sql(
-    "SELECT s.id, s.userid, s.title, s.filename, s.status, s.grade, s.timemodified, $userfields
+    "SELECT s.id, s.userid, s.title, s.filename, s.status, s.grade, s.timemodified, $userfields,
+            (SELECT COUNT(1) FROM {gear_peerreviews} pr WHERE pr.submissionid = s.id AND pr.status = 1) AS received,
+            (SELECT COUNT(1) FROM {gear_peerreviews} pw WHERE pw.gearid = s.gearid AND pw.reviewerid = s.userid
+                AND pw.status = 1) AS written
        FROM {gear_submissions} s
        JOIN {user} u ON u.id = s.userid
       WHERE s.gearid = :gearid
@@ -65,22 +68,32 @@ if (!$records) {
     $table = new html_table();
     $table->head = [
         get_string('user'), get_string('submissiontitle', 'mod_gear'), get_string('submissionstatus', 'mod_gear'),
-        get_string('grade'), get_string('lastmodified'), '',
+        get_string('grade'), get_string('lastmodified'),
     ];
+    $peer = \mod_gear\local\peer_review::enabled($gear);
+    if ($peer) {
+        $table->head[] = get_string('peerwrittenreceived', 'mod_gear');
+    }
+    $table->head[] = '';
     $table->attributes['class'] = 'table table-striped';
     foreach ($records as $r) {
         $handedin = (int) $r->status === submission::STATUS_SUBMITTED;
-        $table->data[] = [
+        $row = [
             fullname($r),
             s($r->title),
             get_string($handedin ? 'submissionstatus_submitted' : 'submissionstatus_draft', 'mod_gear'),
             $r->grade === null ? '-' : format_float((float) $r->grade, 2),
             userdate($r->timemodified),
+            $r->written . ' / ' . $r->received,
             $r->filename ? html_writer::link(
                 new moodle_url('/mod/gear/submission.php', ['id' => $cm->id, 'userid' => $r->userid]),
                 get_string($r->grade === null ? 'submissiongrade_action' : 'submissionview', 'mod_gear')
             ) : '',
         ];
+        if (!$peer) {
+            unset($row[5]);
+        }
+        $table->data[] = array_values($row);
     }
     echo html_writer::table($table);
 }

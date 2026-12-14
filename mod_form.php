@@ -121,6 +121,16 @@ class mod_gear_mod_form extends moodleform_mod {
         $mform->setDefault('submissionmode', 0);
         $mform->addHelpButton('submissionmode', 'submissionmode', 'gear');
 
+        // Peer review of the submitted models.
+        $peeroptions = [0 => get_string('peerreviews_off', 'gear')];
+        for ($i = 1; $i <= \mod_gear\local\peer_review::MAX_REVIEWS; $i++) {
+            $peeroptions[$i] = get_string('peerreviews_n', 'gear', $i);
+        }
+        $mform->addElement('select', 'peerreviews', get_string('peerreviews', 'gear'), $peeroptions);
+        $mform->setDefault('peerreviews', 0);
+        $mform->addHelpButton('peerreviews', 'peerreviews', 'gear');
+        $mform->hideIf('peerreviews', 'submissionmode', 'notchecked');
+
         // Hotspots settings.
         $mform->addElement('header', 'hotspotsettings', get_string('hotspots', 'gear'));
         $mform->addElement('advcheckbox', 'enablehotspots', get_string('enablehotspots', 'gear'));

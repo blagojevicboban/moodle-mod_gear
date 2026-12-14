@@ -212,9 +212,10 @@ final class backup_restore_test extends \advanced_testcase {
         $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
         /** @var \mod_gear_generator $generator */
         $generator = $this->getDataGenerator()->get_plugin_generator('mod_gear');
-        $gear = $generator->create_instance(['course' => $course->id, 'submissionmode' => 1]);
+        $gear = $generator->create_instance(['course' => $course->id, 'submissionmode' => 1, 'peerreviews' => 2]);
         $context = \context_module::instance($gear->cmid);
         $submission = \mod_gear\local\submission::get_or_create((int) $gear->id, (int) $student->id);
+        $reviewer = $this->getDataGenerator()->create_and_enrol($course, 'student');
         get_file_storage()->create_file_from_string([
             'contextid' => $context->id, 'component' => 'mod_gear', 'filearea' => 'submission',
             'itemid' => $submission->id, 'filepath' => '/', 'filename' => 'model.glb',
@@ -222,6 +223,10 @@ final class backup_restore_test extends \advanced_testcase {
         $DB->update_record('gear_submissions', (object) [
             'id' => $submission->id, 'filename' => 'model.glb', 'title' => 'Ana', 'grade' => 70, 'status' => 1,
             'points' => json_encode([['title' => 'P', 'text' => 't', 'position' => [1, 2, 3]]]),
+        ]);
+        $DB->insert_record('gear_peerreviews', (object) [
+            'gearid' => $gear->id, 'submissionid' => $submission->id, 'reviewerid' => $reviewer->id,
+            'rating' => 4, 'comment' => 'Good', 'status' => 1, 'timecreated' => time(), 'timemodified' => time(),
         ]);
 
         $bc = new \backup_controller(
@@ -260,6 +265,11 @@ final class backup_restore_test extends \advanced_testcase {
         $restored = $DB->get_record('gear_submissions', ['gearid' => $newgear->id], '*', MUST_EXIST);
         $this->assertEquals($student->id, $restored->userid);
         $this->assertEquals(70, $restored->grade);
+        $this->assertEquals(2, $newgear->peerreviews);
+        $review = $DB->get_record('gear_peerreviews', ['gearid' => $newgear->id], '*', MUST_EXIST);
+        $this->assertEquals($restored->id, $review->submissionid);
+        $this->assertEquals($reviewer->id, $review->reviewerid);
+        $this->assertSame('Good', $review->comment);
         $newcontext = \context_module::instance(get_coursemodule_from_instance('gear', $newgear->id)->id);
         $fs = get_file_storage();
         $this->assertTrue($fs->file_exists($newcontext->id, 'mod_gear', 'submission', $restored->id, '/', 'model.glb'));

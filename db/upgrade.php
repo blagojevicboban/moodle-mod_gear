@@ -184,5 +184,35 @@ function xmldb_gear_upgrade(int $oldversion): bool {
         upgrade_mod_savepoint(true, 2026121401, 'gear');
     }
 
+    if ($oldversion < 2026121404) {
+        $table = new xmldb_table('gear');
+        $field = new xmldb_field('peerreviews', XMLDB_TYPE_INTEGER, '2', null, XMLDB_NOTNULL, null, '0', 'submissionmode');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        $table = new xmldb_table('gear_peerreviews');
+        if (!$dbman->table_exists($table)) {
+            $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
+            $table->add_field('gearid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+            $table->add_field('submissionid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+            $table->add_field('reviewerid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+            $table->add_field('rating', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('comment', XMLDB_TYPE_TEXT, null, null, null, null, null);
+            $table->add_field('status', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('timemodified', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+            $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+            $table->add_key('gearid', XMLDB_KEY_FOREIGN, ['gearid'], 'gear', ['id']);
+            $table->add_key('submissionid', XMLDB_KEY_FOREIGN, ['submissionid'], 'gear_submissions', ['id']);
+            $table->add_key('reviewerid', XMLDB_KEY_FOREIGN, ['reviewerid'], 'user', ['id']);
+            $table->add_index('submissionid_reviewerid', XMLDB_INDEX_UNIQUE, ['submissionid', 'reviewerid']);
+            $table->add_index('gearid_reviewerid', XMLDB_INDEX_NOTUNIQUE, ['gearid', 'reviewerid']);
+            $dbman->create_table($table);
+        }
+
+        upgrade_mod_savepoint(true, 2026121404, 'gear');
+    }
+
     return true;
 }

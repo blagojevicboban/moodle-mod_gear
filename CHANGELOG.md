@@ -5,6 +5,16 @@ All notable changes to mod_gear will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.9.0] - 2026-12-14
+
+### Added
+- **Peer review of student models (optional):** with *Students submit their own 3D model* on, the new setting *Reviews each student writes* (1 to 5) makes every student who handed in a model review that many classmates' models. The models with the fewest reviews are handed out first, nobody gets their own, and a student gets reviews only after handing in. The reviewer sees the model with the points the author marked and writes a rating (1 to 5) and a comment; the author sees the reviews as *Classmate 1, 2...* without names. Teachers see the names, and the submissions list has a *Reviews written / received* column. Reviews do not change the grade.
+- New table `gear_peerreviews` and field `gear.peerreviews`, page `peerreview.php`, backup and restore of the reviews with user data, privacy export and deletion (the reviews a user wrote, and the reviews about their model).
+- A model handed to a student for review can be opened by that student (file access), and by nobody else except its author and the teachers.
+
+### Changed
+- The "Known limits" of 4.7.0 no longer list peer review.
+
 ## [4.8.1] - 2026-12-14
 
 ### Added

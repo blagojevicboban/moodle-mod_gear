@@ -71,6 +71,14 @@ class provider implements
             'grader' => 'privacy:metadata:gear_submissions:grader',
             'timemodified' => 'privacy:metadata:gear_submissions:timemodified',
         ], 'privacy:metadata:gear_submissions');
+        $collection->add_database_table('gear_peerreviews', [
+            'gearid' => 'privacy:metadata:gear_peerreviews:gearid',
+            'submissionid' => 'privacy:metadata:gear_peerreviews:submissionid',
+            'reviewerid' => 'privacy:metadata:gear_peerreviews:reviewerid',
+            'rating' => 'privacy:metadata:gear_peerreviews:rating',
+            'comment' => 'privacy:metadata:gear_peerreviews:comment',
+            'timemodified' => 'privacy:metadata:gear_peerreviews:timemodified',
+        ], 'privacy:metadata:gear_peerreviews');
         $collection->add_subsystem_link('core_files', [], 'privacy:metadata:core_files');
 
         $collection->add_subsystem_link('core_ai', [], 'privacy:metadata:core_ai');
@@ -100,13 +108,15 @@ class provider implements
                LEFT JOIN {gear_tracking} gt ON gt.gearid = g.id AND gt.userid = :userid1
                LEFT JOIN {gear_sessions} gs ON gs.gearid = g.id AND gs.userid = :userid2
                LEFT JOIN {gear_submissions} gsub ON gsub.gearid = g.id AND gsub.userid = :userid3
-              WHERE gt.id IS NOT NULL OR gs.id IS NOT NULL OR gsub.id IS NOT NULL",
+               LEFT JOIN {gear_peerreviews} gpr ON gpr.gearid = g.id AND gpr.reviewerid = :userid4
+              WHERE gt.id IS NOT NULL OR gs.id IS NOT NULL OR gsub.id IS NOT NULL OR gpr.id IS NOT NULL",
             [
                 'contextlevel' => CONTEXT_MODULE,
                 'modname' => 'gear',
                 'userid1' => $userid,
                 'userid2' => $userid,
                 'userid3' => $userid,
+                'userid4' => $userid,
             ]
         );
 
@@ -178,6 +188,24 @@ class provider implements
                 );
             }
 
+            // Export the reviews the user wrote about classmates.
+            $written = $DB->get_records('gear_peerreviews', ['gearid' => $cm->instance, 'reviewerid' => $user->id]);
+            if ($written) {
+                $reviews = [];
+                foreach ($written as $review) {
+                    $reviews[] = (object) [
+                        'rating' => (int) $review->rating,
+                        'comment' => $review->comment,
+                        'written' => transform::yesno($review->status == 1),
+                        'timemodified' => transform::datetime($review->timemodified),
+                    ];
+                }
+                writer::with_context($context)->export_data(
+                    array_merge($subcontext, [get_string('peerreviewheading', 'mod_gear')]),
+                    (object) ['reviews' => $reviews]
+                );
+            }
+
             // Export session data.
             $sessions = $DB->get_records('gear_sessions', ['gearid' => $cm->instance, 'userid' => $user->id]);
             $sessiondata = [];
@@ -218,6 +246,7 @@ class provider implements
 
         $DB->delete_records('gear_tracking', ['gearid' => $cm->instance]);
         $DB->delete_records('gear_sessions', ['gearid' => $cm->instance]);
+        $DB->delete_records('gear_peerreviews', ['gearid' => $cm->instance]);
         $DB->delete_records('gear_submissions', ['gearid' => $cm->instance]);
         get_file_storage()->delete_area_files($context->id, 'mod_gear', 'submission');
     }
@@ -248,6 +277,7 @@ class provider implements
 
             $DB->delete_records('gear_tracking', ['gearid' => $cm->instance, 'userid' => $userid]);
             $DB->delete_records('gear_sessions', ['gearid' => $cm->instance, 'userid' => $userid]);
+            $DB->delete_records('gear_peerreviews', ['gearid' => $cm->instance, 'reviewerid' => $userid]);
             self::delete_submission($context, (int) $cm->instance, [$userid]);
         }
     }
@@ -295,6 +325,15 @@ class provider implements
                  WHERE cm.id = :instanceid";
 
         $userlist->add_from_sql('userid', $sql, $params);
+
+        $sql = "SELECT reviewerid AS userid
+                  FROM {gear_peerreviews} gpr
+                  JOIN {gear} g ON g.id = gpr.gearid
+                  JOIN {course_modules} cm ON cm.instance = g.id
+                  JOIN {modules} m ON m.id = cm.module AND m.name = :modname
+                 WHERE cm.id = :instanceid";
+
+        $userlist->add_from_sql('userid', $sql, $params);
     }
 
     /**
@@ -311,6 +350,7 @@ class provider implements
         $inparams['gearid'] = $gearid;
         $fs = get_file_storage();
         foreach ($DB->get_records_select('gear_submissions', "gearid = :gearid AND userid $insql", $inparams, '', 'id') as $s) {
+            $DB->delete_records('gear_peerreviews', ['submissionid' => $s->id]);
             $fs->delete_area_files($context->id, 'mod_gear', 'submission', $s->id);
         }
         $DB->delete_records_select('gear_submissions', "gearid = :gearid AND userid $insql", $inparams);
@@ -346,6 +386,7 @@ class provider implements
 
         $DB->delete_records_select('gear_tracking', "gearid = :gearid AND userid $insql", $inparams);
         $DB->delete_records_select('gear_sessions', "gearid = :gearid AND userid $insql", $inparams);
+        $DB->delete_records_select('gear_peerreviews', "gearid = :gearid AND reviewerid $insql", $inparams);
         self::delete_submission($context, (int) $cm->instance, $userids);
     }
 }
