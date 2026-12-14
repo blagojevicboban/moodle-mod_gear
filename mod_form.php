@@ -76,6 +76,13 @@ class mod_gear_mod_form extends moodleform_mod {
         );
         $mform->addHelpButton('modelfiles', 'modelfiles', 'gear');
 
+        // Link to the free model catalog.
+        $mform->addElement('static', 'modelcatalog', '', get_string('modelcataloglink', 'gear', html_writer::link(
+            'https://codelabedu.com/gear-models',
+            get_string('modelcatalogname', 'gear'),
+            ['target' => '_blank', 'rel' => 'noopener']
+        )));
+
         // Scene settings section.
         $mform->addElement('header', 'scenesettings', get_string('scenesettings', 'gear'));
 

@@ -5,6 +5,11 @@ All notable changes to mod_gear will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.8.1] - 2026-12-14
+
+### Added
+- The activity settings page links to the free 3D model catalog (<https://codelabedu.com/gear-models>: eight CC0 glTF/GLB models with a browser preview and a ready-made demo course) under the model file picker.
+
 ## [4.8.0] - 2026-12-14
 
 ### Added
