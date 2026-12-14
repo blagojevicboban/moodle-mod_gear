@@ -5,12 +5,6 @@ All notable changes to mod_gear will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
-
-### Fixed
-- A guided tour step that opens a hotspot kept the id of the original hotspot after the activity was duplicated or restored, so it opened the wrong hotspot or none; the ids are now remapped.
-- The animation speed menu showed "1Â—" instead of "1×".
-
 ## [4.7.0] - 2026-12-14
 
 ### Added
@@ -19,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - New capability `mod/gear:submit` (students by default), table `gear_submissions`, file area `submission`, web service `mod_gear_save_submission_points`, AMD module `mod_gear/submission`.
 - Backup and restore carry the submissions with user data; the privacy provider exports and deletes them with the model file.
 - `mod_gear/embed` can draw marker spheres over the model (`setMarkers`, `focus`).
+
+### Fixed
+- A guided tour step that opens a hotspot kept the id of the original hotspot after the activity was duplicated or restored, so it opened the wrong hotspot or none; the ids are now remapped.
+- The animation speed menu showed "1Â—" instead of "1×".
 
 ### Known limits
 - Peer review (students looking at each other's models) is not part of this release.

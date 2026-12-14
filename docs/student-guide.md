@@ -45,6 +45,15 @@ microphone in your browser, talk to them. Your browser connects directly to thei
 - **3D Pin-Drop:** Place a pin on the exact 3D surface location within the target radius.
 - **Sequence & Assembly / Reorder:** Click multiple 3D parts in the exact required order (or snap parts back into place).
 
+## Your own 3D model
+
+When your teacher turns on model submissions, the activity shows *My 3D model*.
+
+1. Give the model a title and a short description and upload one `.glb` file (you can export it from Blender, Tinkercad, FreeCAD or Fusion).
+2. Click the model to mark points, and write a title and a text for each point.
+3. Save the points, then press *Hand in for grading*.
+4. Until your teacher grades it you can take the model back and change it. A graded model is locked, and you see the grade and the feedback in the activity.
+
 ## Tips
 
 - If the scene stays black, check that your browser supports WebGL and that hardware acceleration is on.
