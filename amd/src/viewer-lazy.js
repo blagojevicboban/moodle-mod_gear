@@ -16,7 +16,7 @@
 /**
  * GEAR Viewer - Main JavaScript module for 3D/AR/VR viewing.
  *
- * @module     mod_gear/viewer
+ * @module     mod_gear/viewer-lazy
  * @copyright  2026 Boban Blagojevic
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */

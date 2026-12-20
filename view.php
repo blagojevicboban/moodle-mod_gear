@@ -128,7 +128,7 @@ $jsconfig = [
     'basispath' => (new moodle_url('/mod/gear/vendorjs/basis/'))->out(false),
 ];
 if (!empty($models)) {
-    $PAGE->requires->js_call_amd('mod_gear/viewer', 'init', [$jsconfig]);
+    $PAGE->requires->js_call_amd('mod_gear/viewer-lazy', 'init', [$jsconfig]);
 }
 
 // Prepare data for template.

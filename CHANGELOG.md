@@ -5,6 +5,10 @@ All notable changes to mod_gear will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.0.1] - 2026-12-20
+
+- Faster pages on the whole site: the Three.js library and the 3D viewer are no longer part of the JavaScript that Moodle loads on every page (first.js). They are now loaded only where a 3D model is shown.
+
 ## [5.0.0] - 2026-12-14
 
 Release that brings together 4.6.0 to 4.10.0: guided tour keyframes and narration, student 3D submissions, peer review, the self-hosted PeerJS template with a connection test, the link to the free model catalog, and narration in the scene ZIP package. There is no breaking change; the major version marks the completion of the 5.0.0 plan. Upgrading from 4.5.0 or later adds the tables `gear_submissions` and `gear_peerreviews` and the fields `gear.submissionmode` and `gear.peerreviews`.

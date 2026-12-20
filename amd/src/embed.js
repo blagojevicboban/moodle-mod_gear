@@ -15,7 +15,7 @@
 
 /**
  * Small display-only GEAR viewer for other plugins (filter_gear, tiny_gear, qtype_gear): orbit, animation and picking
- * of model parts, without hotspots, tools, collaboration or XR. It shares the Three.js build (mod_gear/three).
+ * of model parts, without hotspots, tools, collaboration or XR. It shares the Three.js build (mod_gear/three-lazy).
  *
  * @module     mod_gear/embed
  * @copyright  2026 Boban Blagojevic

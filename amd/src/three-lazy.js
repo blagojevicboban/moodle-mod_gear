@@ -16,7 +16,7 @@
 /**
  * Shared Three.js build. Every GEAR bundle loads three from here so the library is downloaded and evaluated once.
  *
- * @module     mod_gear/three
+ * @module     mod_gear/three-lazy
  * @copyright  2026 Boban Blagojevic
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */

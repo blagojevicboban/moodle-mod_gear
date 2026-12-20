@@ -31,7 +31,7 @@ module.exports = function(grunt) {
     grunt.loadNpmTasks('grunt-stylelint');
     grunt.loadNpmTasks('grunt-rollup');
 
-    // The core viewer plus on-demand chunks. Every bundle shares one Three.js build (mod_gear/three) and the chunks are
+    // The core viewer plus on-demand chunks. Every bundle shares one Three.js build (mod_gear/three-lazy) and the chunks are
     // loaded with import('mod_gear/<name>') only when a feature needs them.
     const chunks = ['usdz_export', 'sync', 'measure', 'analytics_ui', 'ai_annotate'];
     // Entry points for other plugins (filter_gear, tiny_gear, qtype_gear); the viewer never imports them.
@@ -48,12 +48,13 @@ module.exports = function(grunt) {
         'core/templates',
         'mod_gear/embed'
     ];
+    // Moodle leaves a module with -lazy in its name out of first.js (loaded on every page), so the two big bundles carry it.
     const rollupTarget = (name, external) => ({
         files: {['amd/build/' + name + '.min.js']: ['amd/src/' + name + '.js']},
         options: {
             format: 'amd',
             amd: {id: 'mod_gear/' + name},
-            paths: {three: 'mod_gear/three'},
+            paths: {three: 'mod_gear/three-lazy'},
             sourcemap: true,
             plugins: [
                 require('@rollup/plugin-node-resolve')({browser: true, preferBuiltins: false}),
@@ -63,12 +64,12 @@ module.exports = function(grunt) {
         }
     });
     const rollupConfig = {
-        three: rollupTarget('three', []),
-        viewer: rollupTarget('viewer', moodleModules.concat(['three'], chunks.map((c) => 'mod_gear/' + c)))
+        'three-lazy': rollupTarget('three-lazy', []),
+        'viewer-lazy': rollupTarget('viewer-lazy', moodleModules.concat(['three'], chunks.map((c) => 'mod_gear/' + c)))
     };
     const uglifyConfig = {};
-    ['three', 'viewer'].concat(chunks, standalone).forEach((name) => {
-        if (name !== 'three' && name !== 'viewer') {
+    ['three-lazy', 'viewer-lazy'].concat(chunks, standalone).forEach((name) => {
+        if (name !== 'three-lazy' && name !== 'viewer-lazy') {
             rollupConfig[name] = rollupTarget(name, moodleModules.concat(['three']));
         }
         uglifyConfig[name] = {
