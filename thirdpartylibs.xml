@@ -1,7 +1,18 @@
 <?xml version="1.0"?>
 <libraries>
   <library>
-    <location>amd/build/viewer.min.js</location>
+    <location>amd/build/three-lazy.min.js</location>
+    <name>Three.js</name>
+    <description>JavaScript 3D library, the shared Three.js build of all GEAR bundles (made with Rollup).</description>
+    <version>0.160.0</version>
+    <license>MIT</license>
+    <repository>https://github.com/mrdoob/three.js</repository>
+    <copyrights>
+      <copyright>2010-2024 Three.js authors</copyright>
+    </copyrights>
+  </library>
+  <library>
+    <location>amd/build/viewer-lazy.min.js</location>
     <name>Three.js</name>
     <description>JavaScript 3D library (bundled with OrbitControls, TransformControls, and GLTFLoader into the AMD viewer bundle via Rollup).</description>
     <version>0.160.0</version>
@@ -47,7 +58,7 @@
     </copyrights>
   </library>
   <library>
-    <location>amd/build/viewer.min.js</location>
+    <location>amd/build/viewer-lazy.min.js</location>
     <name>meshoptimizer decoder</name>
     <description>Meshopt decoder for compressed glTF models (bundled into the AMD viewer bundle from the Three.js examples).</description>
     <version>0.20</version>

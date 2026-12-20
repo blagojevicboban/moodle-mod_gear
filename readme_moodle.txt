@@ -3,7 +3,7 @@ Third-party JavaScript libraries in mod_gear
 
 1. Three.js (v0.160.0, MIT license)
    - Source: https://github.com/mrdoob/three.js
-   - Bundled into: amd/build/viewer.min.js (along with OrbitControls, TransformControls, and GLTFLoader)
+   - Bundled into: amd/build/three-lazy.min.js and amd/build/viewer-lazy.min.js (along with OrbitControls, TransformControls, and GLTFLoader)
    - Why bundled: Three.js r160+ distributes ES modules with bare 'three' imports that cannot be compiled directly by Moodle's standard AMD Grunt task without a module resolver.
    - How to update/rebuild:
      1. Update the "three" version in package.json and run `npm install`.
@@ -28,4 +28,4 @@ Third-party JavaScript libraries in mod_gear
    - How to update: copy the two files from node_modules/three/examples/jsm/libs/basis/ after updating Three.js, and keep the version in thirdpartylibs.xml.
 
 5. meshoptimizer decoder (MIT license)
-   - Bundled into amd/build/viewer.min.js from three/examples/jsm/libs/meshopt_decoder.module.js; it is updated together with Three.js.
+   - Bundled into amd/build/viewer-lazy.min.js from three/examples/jsm/libs/meshopt_decoder.module.js; it is updated together with Three.js.
