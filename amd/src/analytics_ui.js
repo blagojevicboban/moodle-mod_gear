@@ -158,7 +158,7 @@ export const toggleHeatmap = async(tools) => {
     try {
         const [res] = await Promise.all(Ajax.call([{
             methodname: 'mod_gear_get_heatmap_data',
-            args: {gearid: tools.viewer.gearId},
+            args: {gearid: tools.viewer.gearid},
         }]));
         renderHeatmap(tools, res.hotspots || []);
     } catch (err) {

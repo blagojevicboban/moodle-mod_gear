@@ -120,14 +120,25 @@ export const mount = async(container, options) => {
     const width = () => Math.max(container.clientWidth, 1);
     const height = () => Math.max(container.clientHeight, 1);
 
-    const renderer = new THREE.WebGLRenderer({canvas, antialias: true, alpha: true});
+    let renderer;
+    try {
+        renderer = new THREE.WebGLRenderer({canvas, antialias: true, alpha: true});
+    } catch (e) {
+        canvas.remove();
+        throw e;
+    }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(width(), height(), false);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
 
+    // Set when the viewer is complete; until then a lost context only makes the loading fail.
+    let teardown = null;
+    let contextlost = false;
     const onContextLost = (event) => {
         event.preventDefault();
-        if (options.oncontextlost) {
+        contextlost = true;
+        if (teardown && options.oncontextlost) {
+            teardown();
             options.oncontextlost();
         }
     };
@@ -159,9 +170,27 @@ export const mount = async(container, options) => {
     const meshes = [];
     const highlighted = new Map();
 
-    const gltf = await new Promise((resolve, reject) => {
-        createLoader(renderer).load(options.url, resolve, undefined, reject);
-    });
+    // Free the WebGL context at once: browsers allow about 16 and drop the oldest when there are more.
+    const releaseContext = () => {
+        canvas.removeEventListener('webglcontextlost', onContextLost, false);
+        controls.dispose();
+        renderer.dispose();
+        renderer.forceContextLoss();
+        canvas.remove();
+    };
+
+    let gltf;
+    try {
+        gltf = await new Promise((resolve, reject) => {
+            createLoader(renderer).load(options.url, resolve, undefined, reject);
+        });
+        if (contextlost) {
+            throw new Error('WebGL context lost');
+        }
+    } catch (e) {
+        releaseContext();
+        throw e;
+    }
     root = gltf.scene;
     root.rotation.x = Math.PI; // Same orientation fix as the activity viewer.
     scene.add(root);
@@ -339,6 +368,9 @@ export const mount = async(container, options) => {
 
     const clear = () => {
         highlighted.forEach((original, mesh) => {
+            if (mesh.material !== original) {
+                mesh.material.dispose();
+            }
             mesh.material = original;
         });
         highlighted.clear();
@@ -390,7 +422,10 @@ export const mount = async(container, options) => {
         });
         const radius = maxDim * 0.02;
         points.forEach((point, i) => {
-            const color = typeof point.color === 'number' ? point.color : (i === selected ? 0xfacc15 : 0x6366f1);
+            let color = i === selected ? 0xfacc15 : 0x6366f1;
+            if (typeof point.color === 'number') {
+                color = point.color;
+            }
             const marker = new THREE.Mesh(
                 new THREE.SphereGeometry(radius, 16, 12),
                 new THREE.MeshBasicMaterial({color, depthTest: false})
@@ -444,9 +479,11 @@ export const mount = async(container, options) => {
     loop();
 
     const destroy = () => {
+        if (!alive) {
+            return;
+        }
         alive = false;
         cancelAnimationFrame(frame);
-        canvas.removeEventListener('webglcontextlost', onContextLost, false);
         canvas.removeEventListener('focus', onFocus);
         canvas.removeEventListener('blur', onBlur);
         canvas.removeEventListener('keydown', onKeyDown);
@@ -456,10 +493,9 @@ export const mount = async(container, options) => {
         if (resizer) {
             resizer.disconnect();
         }
-        controls.dispose();
-        renderer.dispose();
-        canvas.remove();
+        releaseContext();
     };
+    teardown = destroy;
 
     if (options.onload) {
         options.onload();

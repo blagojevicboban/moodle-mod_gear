@@ -5,6 +5,12 @@ All notable changes to mod_gear will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.2.1] - 2026-12-30
+
+### Fixed
+- The heatmap panel no longer fails with an "invalid parameter" error (the request had no activity id). Thanks to reha-charite-it for the report and the fix (pull request 16).
+- Shared viewer (`mod_gear/embed`): a destroyed viewer frees its WebGL context at once, a model that cannot be loaded leaves no context or canvas behind, and a viewer that loses its context stops drawing.
+
 ## [5.2.0] - 2026-12-30
 
 ### Added
