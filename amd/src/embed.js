@@ -80,9 +80,11 @@ const createLoader = (renderer) => {
  * Mount a viewer in a container.
  *
  * @param {HTMLElement} container Element that the canvas is added to (needs a height)
- * @param {Object} options url (required), clip, autorotate, background, onpick(name, mesh, hit), onload()
- * @returns {Promise<Object>} Handle: parts(), highlight(name), clear(), play(clip), destroy(), pick(x, y),
- *   setMarkers(points, selected), focus(position)
+ * @param {Object} options url (required), clip, autorotate, background, scrollZoom, onpick(name, mesh, hit),
+ *   onload(), oncontextlost()
+ * @returns {Promise<Object>} Handle: parts(), clips(), highlight(name, color), highlightMany(items), clear(),
+ *   play(clip), pauseAnimation(), resumeAnimation(), isPlaying(), setAutorotate(enabled), getAutorotate(),
+ *   resetCamera(), destroy(), pick(x, y), setMarkers(points, selected), focus(position)
  */
 export const mount = async(container, options) => {
     const canvas = document.createElement('canvas');
@@ -105,6 +107,14 @@ export const mount = async(container, options) => {
     renderer.setSize(width(), height(), false);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
 
+    const onContextLost = (event) => {
+        event.preventDefault();
+        if (options.oncontextlost) {
+            options.oncontextlost();
+        }
+    };
+    canvas.addEventListener('webglcontextlost', onContextLost, false);
+
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(options.background || '#1a1a2e');
     const camera = new THREE.PerspectiveCamera(60, width() / height(), 0.01, 1000);
@@ -119,9 +129,14 @@ export const mount = async(container, options) => {
     const controls = new OrbitControls(camera, canvas);
     controls.enableDamping = true;
     controls.autoRotate = !!options.autorotate;
+    const gateWheel = options.scrollZoom === false;
+    if (gateWheel) {
+        controls.enableZoom = false;
+    }
 
     let mixer = null;
     let clips = [];
+    let playing = false;
     let root = null;
     const meshes = [];
     const highlighted = new Map();
@@ -144,9 +159,14 @@ export const mount = async(container, options) => {
     const size = box.getSize(new THREE.Vector3());
     const maxDim = Math.max(size.x, size.y, size.z) || 1;
     const distance = Math.abs(maxDim / 2 / Math.tan(camera.fov * Math.PI / 360)) * 1.5;
-    camera.position.set(center.x, center.y, center.z + distance);
-    controls.target.copy(center);
-    controls.update();
+    const initialPosition = new THREE.Vector3(center.x, center.y, center.z + distance);
+    const initialTarget = center.clone();
+    const resetCamera = () => {
+        camera.position.copy(initialPosition);
+        controls.target.copy(initialTarget);
+        controls.update();
+    };
+    resetCamera();
 
     clips = gltf.animations || [];
     const play = (name) => {
@@ -159,11 +179,94 @@ export const mount = async(container, options) => {
         mixer.stopAllAction();
         const clip = clips.find((c) => c.name === name) || clips[0];
         mixer.clipAction(clip).play();
+        playing = true;
         return true;
     };
+    const pauseAnimation = () => {
+        playing = false;
+    };
+    const resumeAnimation = () => {
+        if (!clips.length) {
+            return false;
+        }
+        if (!mixer) {
+            return play('');
+        }
+        playing = true;
+        return true;
+    };
+    const isPlaying = () => playing;
+    const setAutorotate = (enabled) => {
+        controls.autoRotate = !!enabled;
+    };
+    const getAutorotate = () => !!controls.autoRotate;
     if (options.clip) {
         play(options.clip);
     }
+
+    const onFocus = () => {
+        if (gateWheel) {
+            controls.enableZoom = true;
+        }
+    };
+    const onBlur = () => {
+        if (gateWheel) {
+            controls.enableZoom = false;
+        }
+    };
+    canvas.addEventListener('focus', onFocus);
+    canvas.addEventListener('blur', onBlur);
+
+    // Keyboard controls when the canvas has focus: arrows orbit, +/- zoom, R resets, Space toggles animation.
+    const orbitStep = (dTheta, dPhi) => {
+        const offset = camera.position.clone().sub(controls.target);
+        const spherical = new THREE.Spherical().setFromVector3(offset);
+        spherical.theta += dTheta;
+        spherical.phi = Math.max(0.1, Math.min(Math.PI - 0.1, spherical.phi + dPhi));
+        offset.setFromSpherical(spherical);
+        camera.position.copy(controls.target).add(offset);
+        controls.update();
+    };
+    const zoomStep = (factor) => {
+        const offset = camera.position.clone().sub(controls.target);
+        const len = offset.length();
+        const next = Math.max(maxDim * 0.2, Math.min(maxDim * 12, len * factor));
+        offset.setLength(next);
+        camera.position.copy(controls.target).add(offset);
+        controls.update();
+    };
+    const onKeyDown = (event) => {
+        if (event.key === 'ArrowLeft') {
+            event.preventDefault();
+            orbitStep(0.15, 0);
+        } else if (event.key === 'ArrowRight') {
+            event.preventDefault();
+            orbitStep(-0.15, 0);
+        } else if (event.key === 'ArrowUp') {
+            event.preventDefault();
+            orbitStep(0, -0.12);
+        } else if (event.key === 'ArrowDown') {
+            event.preventDefault();
+            orbitStep(0, 0.12);
+        } else if (event.key === '+' || event.key === '=') {
+            event.preventDefault();
+            zoomStep(0.88);
+        } else if (event.key === '-' || event.key === '_') {
+            event.preventDefault();
+            zoomStep(1.14);
+        } else if (event.key === 'r' || event.key === 'R') {
+            event.preventDefault();
+            resetCamera();
+        } else if (event.key === ' ' && clips.length) {
+            event.preventDefault();
+            if (playing) {
+                pauseAnimation();
+            } else {
+                resumeAnimation();
+            }
+        }
+    };
+    canvas.addEventListener('keydown', onKeyDown);
 
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
@@ -200,17 +303,38 @@ export const mount = async(container, options) => {
         });
         highlighted.clear();
     };
-    const highlight = (name) => {
-        clear();
+    const applyHighlight = (name, color) => {
+        const hex = typeof color === 'number' ? color : HIGHLIGHT;
+        const needle = (name || '').trim().toLowerCase();
+        if (!needle) {
+            return;
+        }
         meshes.forEach((mesh) => {
-            if (name && partName(mesh) === name) {
-                highlighted.set(mesh, mesh.material);
-                const copy = mesh.material.clone();
+            if (partName(mesh).toLowerCase() === needle) {
+                if (!highlighted.has(mesh)) {
+                    highlighted.set(mesh, mesh.material);
+                }
+                const original = highlighted.get(mesh);
+                const copy = original.clone();
                 if (copy.emissive) {
-                    copy.emissive.setHex(HIGHLIGHT);
+                    copy.emissive.setHex(hex);
                     copy.emissiveIntensity = 0.6;
                 }
                 mesh.material = copy;
+            }
+        });
+    };
+    const highlight = (name, color) => {
+        clear();
+        applyHighlight(name, color);
+    };
+    const highlightMany = (items) => {
+        clear();
+        (items || []).forEach((item) => {
+            if (typeof item === 'string') {
+                applyHighlight(item, HIGHLIGHT);
+            } else if (item && item.name) {
+                applyHighlight(item.name, item.color);
             }
         });
     };
@@ -270,7 +394,7 @@ export const mount = async(container, options) => {
             return;
         }
         const delta = clock.getDelta();
-        if (mixer) {
+        if (mixer && playing) {
             mixer.update(delta);
         }
         controls.update();
@@ -281,6 +405,10 @@ export const mount = async(container, options) => {
     const destroy = () => {
         alive = false;
         cancelAnimationFrame(frame);
+        canvas.removeEventListener('webglcontextlost', onContextLost, false);
+        canvas.removeEventListener('focus', onFocus);
+        canvas.removeEventListener('blur', onBlur);
+        canvas.removeEventListener('keydown', onKeyDown);
         if (observer) {
             observer.disconnect();
         }
@@ -300,8 +428,15 @@ export const mount = async(container, options) => {
         parts: () => Array.from(new Set(meshes.map(partName).filter((n) => n))),
         clips: () => clips.map((c) => c.name),
         highlight,
+        highlightMany,
         clear,
         play,
+        pauseAnimation,
+        resumeAnimation,
+        isPlaying,
+        setAutorotate,
+        getAutorotate,
+        resetCamera,
         pick,
         setMarkers,
         focus,

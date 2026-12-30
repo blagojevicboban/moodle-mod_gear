@@ -5,6 +5,12 @@ All notable changes to mod_gear will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.1.0] - 2026-12-30
+
+### Added
+- Shared viewer (`mod_gear/embed`): multi-color part highlighting (`highlight(name, color)` and `highlightMany()`), camera reset (`resetCamera()`), animation play/pause (`pauseAnimation()`, `resumeAnimation()`, `isPlaying()`), auto-rotate toggle (`setAutorotate()`, `getAutorotate()`), optional wheel-zoom gating (`scrollZoom: false`), `webglcontextlost` callback, and keyboard controls (arrow keys to orbit, `+`/`-` to zoom, `R` to reset, `Space` to play/pause).
+- Built-in model registry class `\mod_gear\local\library` so companion plugins (`tiny_gear`, `filter_gear`, `qtype_gear`) share a single source of truth for the library models.
+
 ## [5.0.1] - 2026-12-20
 
 - Faster pages on the whole site: the Three.js library and the 3D viewer are no longer part of the JavaScript that Moodle loads on every page (first.js). They are now loaded only where a 3D model is shown.
