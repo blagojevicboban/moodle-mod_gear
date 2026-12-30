@@ -25,8 +25,8 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'mod_gear';
-$plugin->version = 2026123003;
+$plugin->version = 2026123004;
 $plugin->requires = 2024100700; // Moodle 4.5 LTS+.
 $plugin->maturity = MATURITY_STABLE;
-$plugin->release = '5.1.0';
+$plugin->release = '5.2.0';
 $plugin->supported = [405, 503]; // Moodle 4.5 to 5.3.

@@ -77,14 +77,32 @@ const createLoader = (renderer) => {
 };
 
 /**
+ * Parse a camera preset: 6 numbers [px, py, pz, tx, ty, tz] as an array or comma-separated string.
+ *
+ * @param {Array<number>|string|null|undefined} value
+ * @returns {number[]|null}
+ */
+const parseCamera = (value) => {
+    if (!value) {
+        return null;
+    }
+    const raw = Array.isArray(value) ? value : String(value).split(',');
+    if (raw.length !== 6) {
+        return null;
+    }
+    const nums = raw.map((v) => Number(v));
+    return nums.every((n) => Number.isFinite(n)) ? nums : null;
+};
+
+/**
  * Mount a viewer in a container.
  *
  * @param {HTMLElement} container Element that the canvas is added to (needs a height)
- * @param {Object} options url (required), clip, autorotate, background, scrollZoom, onpick(name, mesh, hit),
- *   onload(), oncontextlost()
+ * @param {Object} options url (required), clip, autorotate, background, scrollZoom, camera,
+ *   onpick(name, mesh, hit), onload(), oncontextlost()
  * @returns {Promise<Object>} Handle: parts(), clips(), highlight(name, color), highlightMany(items), clear(),
  *   play(clip), pauseAnimation(), resumeAnimation(), isPlaying(), setAutorotate(enabled), getAutorotate(),
- *   resetCamera(), destroy(), pick(x, y), setMarkers(points, selected), focus(position)
+ *   resetCamera(), getCamera(), setCamera(cam), destroy(), pick(x, y), setMarkers(points, selected), focus(position)
  */
 export const mount = async(container, options) => {
     const canvas = document.createElement('canvas');
@@ -161,10 +179,32 @@ export const mount = async(container, options) => {
     const distance = Math.abs(maxDim / 2 / Math.tan(camera.fov * Math.PI / 360)) * 1.5;
     const initialPosition = new THREE.Vector3(center.x, center.y, center.z + distance);
     const initialTarget = center.clone();
+    const savedCam = parseCamera(options.camera);
+    if (savedCam) {
+        initialPosition.set(savedCam[0], savedCam[1], savedCam[2]);
+        initialTarget.set(savedCam[3], savedCam[4], savedCam[5]);
+    }
     const resetCamera = () => {
         camera.position.copy(initialPosition);
         controls.target.copy(initialTarget);
         controls.update();
+    };
+    const getCamera = () => {
+        const r = (n) => Math.round(n * 1000) / 1000;
+        return [
+            r(camera.position.x), r(camera.position.y), r(camera.position.z),
+            r(controls.target.x), r(controls.target.y), r(controls.target.z),
+        ];
+    };
+    const setCamera = (cam) => {
+        const parsed = parseCamera(cam);
+        if (!parsed) {
+            return false;
+        }
+        camera.position.set(parsed[0], parsed[1], parsed[2]);
+        controls.target.set(parsed[3], parsed[4], parsed[5]);
+        controls.update();
+        return true;
     };
     resetCamera();
 
@@ -350,9 +390,10 @@ export const mount = async(container, options) => {
         });
         const radius = maxDim * 0.02;
         points.forEach((point, i) => {
+            const color = typeof point.color === 'number' ? point.color : (i === selected ? 0xfacc15 : 0x6366f1);
             const marker = new THREE.Mesh(
                 new THREE.SphereGeometry(radius, 16, 12),
-                new THREE.MeshBasicMaterial({color: i === selected ? 0xfacc15 : 0x6366f1, depthTest: false})
+                new THREE.MeshBasicMaterial({color, depthTest: false})
             );
             marker.renderOrder = 999;
             marker.position.set(...point.position);
@@ -437,6 +478,8 @@ export const mount = async(container, options) => {
         setAutorotate,
         getAutorotate,
         resetCamera,
+        getCamera,
+        setCamera,
         pick,
         setMarkers,
         focus,
